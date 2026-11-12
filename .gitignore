@@ -1,0 +1,22 @@
+# Raw large datasets (>50MB triggers GitHub warnings, >100MB blocked)
+rees46_customer_model.csv
+train_balanced.csv
+
+# Agent / Workspace instructions
+antigravity_agent_instructions.md
+
+# Python / Jupyter artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.ipynb_checkpoints/
+.virtual_documents/
+
+# OS and Environment
+desktop.ini
+Thumbs.db
+.DS_Store
+.env
+venv/
+env/
+.vscode/
