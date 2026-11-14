@@ -2,6 +2,11 @@
 rees46_customer_model.csv
 train_balanced.csv
 
+# Trained model binaries (too large for GitHub — keep locally)
+*.joblib
+*.pkl
+*.pickle
+
 # Agent / Workspace instructions
 antigravity_agent_instructions.md
 
