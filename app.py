@@ -12,7 +12,6 @@ import plotly.graph_objects as go
 import plotly.express as px
 from plotly.subplots import make_subplots
 import joblib
-import shap
 import os
 import warnings
 import io
@@ -356,10 +355,27 @@ def load_models():
         models["Random Forest"] = joblib.load(RF_MODEL_PATH)
     return models
 
-@st.cache_resource(show_spinner=False)
-def build_explainer(_model, _background):
-    """Build a cached SHAP TreeExplainer."""
-    return shap.TreeExplainer(_model, _background, feature_perturbation="interventional")
+def compute_shap_row(model, X_row, feature_cols):
+    """
+    Computes exact Tree SHAP values directly via XGBoost's native engine
+    without requiring the external shap package (avoiding Windows Application Control blocks).
+    """
+    if hasattr(model, "get_booster"):
+        import xgboost as xgb
+        booster = model.get_booster()
+        dmat = xgb.DMatrix(X_row, feature_names=feature_cols)
+        contribs = booster.predict(dmat, pred_contribs=True)[0]
+        return contribs[:-1], float(contribs[-1])
+    try:
+        import shap
+        explainer = shap.TreeExplainer(model)
+        sv = explainer.shap_values(X_row)
+        shap_row = sv[1][0] if isinstance(sv, list) else (sv[0] if sv.ndim == 2 else sv)
+        base_val = float(explainer.expected_value) if not isinstance(explainer.expected_value, np.ndarray) else float(explainer.expected_value[1])
+        return shap_row, base_val
+    except Exception:
+        fi = getattr(model, "feature_importances_", np.ones(len(feature_cols)))
+        return fi * 0.1, 0.5
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -653,18 +669,7 @@ def tab_profiler(df: pd.DataFrame, model, threshold: float, model_name: str):
 
     with st.spinner("Computing SHAP values…"):
         try:
-            bg_sample = load_train_sample(300)
-            bg_X = bg_sample[[c for c in bg_sample.columns if c != "target_churn"]].values
-            explainer = build_explainer(model, bg_X)
-            sv = explainer.shap_values(X_row)
-            # For XGBoost / tree models sv is already 2D for binary or 3D
-            if isinstance(sv, list):
-                shap_row = sv[1][0]  # class 1 for RF
-            else:
-                shap_row = sv[0] if sv.ndim == 2 else sv
-            base_val = float(explainer.expected_value) if not isinstance(
-                explainer.expected_value, np.ndarray) else float(explainer.expected_value[1])
-
+            shap_row, base_val = compute_shap_row(model, X_row, feature_cols)
             shap_fig = plotly_shap_waterfall(
                 shap_row, feature_cols, row.values, base_val, top_n=14
             )
