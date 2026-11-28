@@ -510,7 +510,7 @@ def tab_overview(df: pd.DataFrame, model, threshold: float, model_name: str):
         donut.update_layout(**PLOTLY_LAYOUT, height=280, showlegend=True,
                             legend=dict(orientation="h", y=-0.1, x=0.5, xanchor="center",
                                         font=dict(size=11)))
-        st.plotly_chart(donut, use_container_width=True)
+        st.plotly_chart(donut, use_container_width=True, key="ov_donut")
 
     with col_mid:
         st.markdown('<div class="section-header">Probability Histogram</div>', unsafe_allow_html=True)
@@ -532,7 +532,7 @@ def tab_overview(df: pd.DataFrame, model, threshold: float, model_name: str):
             yaxis_title="Customers",
             legend=dict(orientation="h", y=-0.25, font=dict(size=11)),
         )
-        st.plotly_chart(hist_fig, use_container_width=True)
+        st.plotly_chart(hist_fig, use_container_width=True, key="ov_hist")
 
     with col_right:
         st.markdown('<div class="section-header">Actual vs Predicted Churn</div>', unsafe_allow_html=True)
@@ -541,7 +541,7 @@ def tab_overview(df: pd.DataFrame, model, threshold: float, model_name: str):
             from sklearn.metrics import confusion_matrix
             tn, fp, fn, tp = confusion_matrix(y_true, preds).ravel()
             cm_fig = confusion_matrix_fig(tn, fp, fn, tp, model_name)
-            st.plotly_chart(cm_fig, use_container_width=True)
+            st.plotly_chart(cm_fig, use_container_width=True, key="ov_cm")
 
             prec = round(tp / (tp + fp) * 100, 1) if (tp + fp) else 0
             rec  = round(tp / (tp + fn) * 100, 1) if (tp + fn) else 0
@@ -582,7 +582,7 @@ def tab_overview(df: pd.DataFrame, model, threshold: float, model_name: str):
         bar_fig.update_layout(**PLOTLY_LAYOUT, height=280,
                               xaxis_title="30-Day Session Count Segment",
                               yaxis_title="Avg Churn Probability (%)")
-        st.plotly_chart(bar_fig, use_container_width=True)
+        st.plotly_chart(bar_fig, use_container_width=True, key="ov_activity")
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -625,7 +625,7 @@ def tab_profiler(df: pd.DataFrame, model, threshold: float, model_name: str):
 
     with col_gauge:
         st.markdown('<div class="section-header">Churn Probability</div>', unsafe_allow_html=True)
-        st.plotly_chart(gauge_fig(prob), use_container_width=True)
+        st.plotly_chart(gauge_fig(prob), use_container_width=True, key="pf_gauge")
         st.markdown(
             f'<div style="text-align:center;margin-top:-8px;">'
             f'<span class="risk-badge {tier_css}">{tier_emoji} {tier}</span></div>',
@@ -688,7 +688,7 @@ def tab_profiler(df: pd.DataFrame, model, threshold: float, model_name: str):
             shap_fig = plotly_shap_waterfall(
                 shap_row, feature_cols, row.values, base_val, top_n=14
             )
-            st.plotly_chart(shap_fig, use_container_width=True)
+            st.plotly_chart(shap_fig, use_container_width=True, key="pf_shap")
 
             # ── Automated Insight ──
             top_pos_idx = np.argmax(shap_row)
@@ -807,14 +807,14 @@ def tab_model_health():
         yaxis=dict(range=[y_min, 1.0], gridcolor="rgba(255,255,255,0.05)"),
         legend=dict(orientation="h", y=-0.2, font=dict(size=12)),
     )
-    st.plotly_chart(fig_bm, use_container_width=True)
+    st.plotly_chart(fig_bm, use_container_width=True, key="mh_bench")
 
     # ── Confusion matrices ──
     st.markdown('<div class="section-header">Confusion Matrices</div>', unsafe_allow_html=True)
     mc1, mc2, mc3 = st.columns(3)
-    for col, (_, r) in zip([mc1, mc2, mc3], bdf.iterrows()):
+    for i, (col, (_, r)) in enumerate(zip([mc1, mc2, mc3], bdf.iterrows())):
         col.plotly_chart(confusion_matrix_fig(int(r["TN"]), int(r["FP"]), int(r["FN"]), int(r["TP"]), r["Model"]),
-                         use_container_width=True)
+                         use_container_width=True, key=f"mh_cm_{i}")
 
     # ── SHAP global plots ──
     st.markdown('<div class="fancy-divider"></div>', unsafe_allow_html=True)

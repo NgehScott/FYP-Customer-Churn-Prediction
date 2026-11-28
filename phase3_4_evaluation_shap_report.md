@@ -12,8 +12,8 @@ The pipeline has been executed with strict academic rigour following a leak-free
 
 | Dataset | File | Rows | Columns | Class 0 (Retained) | Class 1 (Churned) | Churn Rate | Methodology Note |
 |:---|:---|:---:|:---:|:---:|:---:|:---:|:---|
-| **Training Set** | `train_balanced.csv` | **122,368** | 51 | 61,184 | 61,184 | **50.00%** | Balanced using **SMOTE strictly on historical training split** |
-| **Test Set** | [`test_clean.csv`](file:///c:/Users/User/Documents/FYP_Churn_Project/test_clean.csv) | **21,605** | 51 | 7,916 | 13,689 | **63.36%** | **Temporal Hold-Out (Newest monthly snapshot)** (Zero leakage) |
+| **Training Set** | `train_balanced.csv` | **137,128** | 50 | 68,564 | 68,564 | **50.00%** | Balanced using **SMOTE strictly on historical training split** |
+| **Test Set** | [`test_clean.csv`](file:///c:/Users/User/Documents/FYP_Churn_Project/test_clean.csv) | **21,605** | 50 | 7,916 | 13,689 | **63.36%** | **Temporal Hold-Out (Newest monthly snapshot)** (Zero leakage) |
 
 > [!IMPORTANT]
 > **Zero Data Leakage Confirmed:** All 4 future target variables (`target_actual_profit`, `target_revenue`, `target_customer_value`, `target_customer_value_lag1`) and all 59 latent factor embeddings were eliminated prior to model fitting. Imputation medians and SMOTE synthesizers were fit strictly on historical training data.
@@ -112,7 +112,7 @@ Using `shap.TreeExplainer` on the evaluation cohort, we identified the exact glo
 |:---|:---:|:---|
 | **RFM Feature Engineering** | ✅ Met | Recency (`session_recency`, `purchase_recency`), Frequency (`session_count_month_lag*`), Monetary (`purchase_revenue_month_lag*`) |
 | **Zero Data Leakage** | ✅ Met | All future target variables dropped; SMOTE fitted strictly on training data |
-| **Class Imbalance Handling** | ✅ Met | Balanced training set (122,368 rows, 50:50); temporal hold-out test set preserved natural distribution |
+| **Class Imbalance Handling** | ✅ Met | Balanced training set (137,128 rows after SMOTE from 91,005 historical rows, 50:50); temporal hold-out test set preserved natural distribution |
 | **Rigorous Benchmarking** | ✅ Met | Random Forest (F1: 83.3%) vs Baseline XGBoost (Prec: 90.2%) vs Tuned XGBoost (F1: 83.5%) |
 | **Explainable AI (XAI)** | ✅ Met | Global SHAP feature importance, beeswarm summary, and customer-level waterfall explanations |
 | **Interactive Dashboard** | ✅ Met | Streamlit interactive app (`app.py`) with live scoring, threshold tuning, and What-If simulation |
