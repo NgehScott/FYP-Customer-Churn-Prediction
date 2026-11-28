@@ -224,6 +224,9 @@ MODEL_PATH = os.path.join(BASE_DIR, "xgboost_churn_model.joblib")
 RF_MODEL_PATH = os.path.join(BASE_DIR, "rf_model.joblib")
 TEST_CSV = os.path.join(BASE_DIR, "test_clean.csv")
 TRAIN_CSV = os.path.join(BASE_DIR, "train_balanced.csv")
+RESULTS_CSV = os.path.join(BASE_DIR, "model_results.csv")    # written by the notebook
+SHAP_SUMMARY_CSV = os.path.join(BASE_DIR, "shap_summary.csv")  # written by the notebook
+HIGH_RISK_CUTOFF = 0.70
 
 PLOTLY_LAYOUT = dict(
     paper_bgcolor="rgba(0,0,0,0)",
@@ -235,7 +238,7 @@ PLOTLY_LAYOUT = dict(
 
 def risk_tier(prob: float, threshold: float) -> tuple[str, str, str]:
     """Return (label, css_class, emoji) for a churn probability."""
-    if prob >= 0.70:
+    if prob >= max(HIGH_RISK_CUTOFF, threshold):
         return "High Risk", "risk-high", "🔴"
     elif prob >= threshold:
         return "Medium Risk", "risk-medium", "🟡"
@@ -344,11 +347,25 @@ def load_train_sample(n=500):
     """Load a small train sample for SHAP background — avoids full 70 MB load."""
     return pd.read_csv(TRAIN_CSV, nrows=n)
 
+@st.cache_data(show_spinner=False)
+def load_results():
+    """Model metrics exported by the notebook (model_results.csv)."""
+    if os.path.exists(RESULTS_CSV):
+        return pd.read_csv(RESULTS_CSV, index_col=0)
+    return None
+
+@st.cache_data(show_spinner=False)
+def load_shap_summary():
+    """Feature ranking + effect direction exported by the notebook (shap_summary.csv)."""
+    if os.path.exists(SHAP_SUMMARY_CSV):
+        return pd.read_csv(SHAP_SUMMARY_CSV, index_col=0)
+    return None
+
 @st.cache_resource(show_spinner=False)
 def load_models():
     models = {}
     if os.path.exists(MODEL_PATH):
-        models["XGBoost"] = joblib.load(MODEL_PATH)
+        models["Tuned XGBoost"] = joblib.load(MODEL_PATH)
     if os.path.exists(RF_MODEL_PATH):
         models["Random Forest"] = joblib.load(RF_MODEL_PATH)
     return models
@@ -412,17 +429,16 @@ def render_sidebar(models: dict) -> tuple[object, str, float]:
 
         st.markdown("---")
         st.markdown("### 📊 Model Benchmarks")
-        benchmarks = {
-            "Random Forest":    {"P": 0.788, "R": 0.731, "F1": 0.759},
-            "XGBoost":          {"P": 0.826, "R": 0.696, "F1": 0.756},
-            "Tuned XGBoost":    {"P": 0.821, "R": 0.694, "F1": 0.752},
-        }
-        bdf = pd.DataFrame(benchmarks).T.reset_index()
-        bdf.columns = ["Model", "Precision", "Recall", "F1"]
-        st.dataframe(bdf.set_index("Model"), use_container_width=True)
+        results = load_results()
+        if results is not None:
+            cols = [c for c in ["Precision", "Recall", "F1-Score", "ROC-AUC"] if c in results.columns]
+            st.dataframe(results[cols].round(3), use_container_width=True)
+        else:
+            st.caption("Run the notebook to generate model_results.csv")
 
         st.markdown("---")
-        st.caption("REES46 Dataset · 112,608 customers · RFM features · SMOTE balanced")
+        st.caption("REES46 Dataset · 21,605 customers · 112,610 monthly snapshots · "
+                   "temporal hold-out (newest snapshot) · SMOTE on training set only")
 
     return active_model, selected_name, threshold
 
@@ -436,14 +452,15 @@ def tab_overview(df: pd.DataFrame, model, threshold: float, model_name: str):
     X = df[feature_cols].copy()
     y_true = df["target_churn"].values if "target_churn" in df.columns else None
 
-    with st.spinner("Scoring 22,522 customers…"):
+    with st.spinner(f"Scoring {len(df):,} customers…"):
         probs = model.predict_proba(X)[:, 1]
         preds = (probs >= threshold).astype(int)
 
     n_total = len(df)
     n_predicted_churn = int(preds.sum())
-    n_high_risk = int((probs >= 0.70).sum())
-    n_medium_risk = int(((probs >= threshold) & (probs < 0.70)).sum())
+    high_cut = max(HIGH_RISK_CUTOFF, threshold)
+    n_high_risk = int((probs >= high_cut).sum())
+    n_medium_risk = int(((probs >= threshold) & (probs < high_cut)).sum())
     n_low_risk = int((probs < threshold).sum())
     churn_rate = round(n_predicted_churn / n_total * 100, 1)
 
@@ -455,7 +472,7 @@ def tab_overview(df: pd.DataFrame, model, threshold: float, model_name: str):
     with c1:
         st.markdown(f"""<div class="kpi-card"><div class="kpi-label">Monitored Customers</div>
         <div class="kpi-value kpi-blue">{n_total:,}</div>
-        <div class="kpi-delta">Test cohort (untouched)</div></div>""", unsafe_allow_html=True)
+        <div class="kpi-delta">Newest snapshot (untouched test set)</div></div>""", unsafe_allow_html=True)
     with c2:
         st.markdown(f"""<div class="kpi-card"><div class="kpi-label">Predicted Churn Rate</div>
         <div class="kpi-value kpi-red">{churn_rate}%</div>
@@ -463,7 +480,7 @@ def tab_overview(df: pd.DataFrame, model, threshold: float, model_name: str):
     with c3:
         st.markdown(f"""<div class="kpi-card"><div class="kpi-label">High-Risk Customers</div>
         <div class="kpi-value kpi-amber">{n_high_risk:,}</div>
-        <div class="kpi-delta">Prob ≥ 70% — Urgent action</div></div>""", unsafe_allow_html=True)
+        <div class="kpi-delta">Prob ≥ {high_cut*100:.0f}% — Urgent action</div></div>""", unsafe_allow_html=True)
     with c4:
         st.markdown(f"""<div class="kpi-card"><div class="kpi-label">Safe Customers</div>
         <div class="kpi-value kpi-green">{n_low_risk:,}</div>
@@ -767,18 +784,19 @@ def tab_model_health():
 
     # ── Benchmark table ──
     st.markdown('<div class="section-header">Model Performance Comparison (Test Set)</div>', unsafe_allow_html=True)
-    bdf = pd.DataFrame({
-        "Model":     ["Random Forest", "XGBoost (Baseline)", "XGBoost (Tuned)"],
-        "Precision": [0.788, 0.826, 0.821],
-        "Recall":    [0.731, 0.696, 0.694],
-        "F1-Score":  [0.759, 0.756, 0.752],
-        "TP":        [5284, 5032, 5011],
-        "FN":        [1942, 2194, 2215],
-        "FP":        [1419, 1059, 1094],
-    })
+    results = load_results()
+    if results is None:
+        st.warning("model_results.csv not found — run the notebook (Step 13) to generate it.")
+        return
+    bdf = results.reset_index().rename(columns={results.index.name or "index": "Model"})
+
+    metric_colors = [("Precision", "#3b82f6"), ("Recall", "#10b981"),
+                     ("F1-Score", "#a78bfa"), ("ROC-AUC", "#f59e0b")]
+    metric_colors = [(m, c) for m, c in metric_colors if m in bdf.columns]
+    y_min = max(0.0, float(bdf[[m for m, _ in metric_colors]].min().min()) - 0.1)
 
     fig_bm = go.Figure()
-    for metric, color in [("Precision", "#3b82f6"), ("Recall", "#10b981"), ("F1-Score", "#a78bfa")]:
+    for metric, color in metric_colors:
         fig_bm.add_trace(go.Bar(
             x=bdf["Model"], y=bdf[metric], name=metric,
             marker_color=color, text=bdf[metric].round(3), textposition="outside",
@@ -786,7 +804,7 @@ def tab_model_health():
         ))
     fig_bm.update_layout(
         **PLOTLY_LAYOUT, barmode="group", height=340,
-        yaxis=dict(range=[0.6, 0.90], gridcolor="rgba(255,255,255,0.05)"),
+        yaxis=dict(range=[y_min, 1.0], gridcolor="rgba(255,255,255,0.05)"),
         legend=dict(orientation="h", y=-0.2, font=dict(size=12)),
     )
     st.plotly_chart(fig_bm, use_container_width=True)
@@ -794,13 +812,8 @@ def tab_model_health():
     # ── Confusion matrices ──
     st.markdown('<div class="section-header">Confusion Matrices</div>', unsafe_allow_html=True)
     mc1, mc2, mc3 = st.columns(3)
-    conf_data = [
-        ("Random Forest",    13877, 1419, 1942, 5284),
-        ("XGBoost Baseline", 14237, 1059, 2194, 5032),
-        ("XGBoost Tuned",    14202, 1094, 2215, 5011),
-    ]
-    for col, (name, tn, fp, fn, tp) in zip([mc1, mc2, mc3], conf_data):
-        col.plotly_chart(confusion_matrix_fig(tn, fp, fn, tp, name),
+    for col, (_, r) in zip([mc1, mc2, mc3], bdf.iterrows()):
+        col.plotly_chart(confusion_matrix_fig(int(r["TN"]), int(r["FP"]), int(r["FN"]), int(r["TP"]), r["Model"]),
                          use_container_width=True)
 
     # ── SHAP global plots ──
@@ -808,20 +821,35 @@ def tab_model_health():
     st.markdown('<div class="section-header">🌐 SHAP Global Feature Importance</div>', unsafe_allow_html=True)
 
     shap_col1, shap_col2 = st.columns(2)
-    shap_bar_path = os.path.join(BASE_DIR, "shap_bar_plot.jpg")
-    shap_dot_path = os.path.join(BASE_DIR, "shap_dot_plot.jpg")
-    if os.path.exists(shap_bar_path):
+    def _first_existing(*names):
+        for n in names:
+            p = os.path.join(BASE_DIR, n)
+            if os.path.exists(p):
+                return p
+        return ""
+    shap_bar_path = _first_existing("shap_bar_plot.png", "shap_bar_plot.jpg")
+    shap_dot_path = _first_existing("shap_dot_plot.png", "shap_dot_plot.jpg")
+    if shap_bar_path:
         shap_col1.image(shap_bar_path, caption="Mean |SHAP| — Global Feature Importance", use_container_width=True)
-    if os.path.exists(shap_dot_path):
+    if shap_dot_path:
         shap_col2.image(shap_dot_path, caption="SHAP Beeswarm — Feature Impact Direction", use_container_width=True)
 
     # ── Key findings ──
     st.markdown('<div class="section-header">📋 Key SHAP Findings</div>', unsafe_allow_html=True)
-    findings = [
-        ("🥇", "purchase_number_mean", "Lifetime purchase maturity index. High values strongly protect against churn. Customers with long transaction histories are deeply anchored to the platform."),
-        ("🥈", "session_count_month_lag0", "Recent 30-day visit frequency. A drop to zero sessions in the latest month is the single strongest acute trigger of churn risk."),
-        ("🥉", "purchase_count_month_lag0", "Recent 30-day purchase count. Zero purchases in the past month is a critical leading indicator — even loyal customers disengage if they stop buying."),
-    ]
+    summary = load_shap_summary()
+    if summary is None:
+        st.info("shap_summary.csv not found — run the notebook (Step 16) to generate the findings.")
+        return
+    findings = []
+    for medal, (feat, r) in zip(["🥇", "🥈", "🥉"], summary.head(3).iterrows()):
+        corr = float(r["direction_corr"])
+        if corr > 0.1:
+            effect = "Higher values <b>raise</b> churn risk."
+        elif corr < -0.1:
+            effect = "Higher values <b>protect</b> against churn; low values raise the risk."
+        else:
+            effect = "Mixed / non-linear effect — see the dot plot."
+        findings.append((medal, feat, f"Mean |SHAP| = {r['mean_abs_shap']:.3f}. {effect}"))
     for rank, feat, desc in findings:
         st.markdown(f"""
         <div style="display:flex;gap:16px;padding:14px 18px;margin-bottom:10px;
