@@ -9,6 +9,7 @@ import streamlit as st
 import pandas as pd
 import numpy as np
 import plotly.graph_objects as go
+import retention_rules as rr  # rule-based retention recommender (Objective 3)
 import plotly.express as px
 from plotly.subplots import make_subplots
 import joblib
@@ -370,6 +371,37 @@ def load_models():
         models["Random Forest"] = joblib.load(RF_MODEL_PATH)
     return models
 
+@st.cache_data(show_spinner=False)
+def score_customers(_model, model_name: str) -> np.ndarray:
+    """Churn probability for every customer in the test set (cached per model)."""
+    df = load_test_data()
+    X = df[[c for c in df.columns if c != "target_churn"]]
+    return _model.predict_proba(X)[:, 1]
+
+@st.cache_data(show_spinner=False)
+def shap_matrix(_xgb_model) -> pd.DataFrame | None:
+    """
+    Exact Tree SHAP values for EVERY customer using XGBoost's native engine
+    (pred_contribs). Used by the rule engine to check which behaviours are
+    actually pushing each customer towards churn.
+    """
+    if _xgb_model is None or not hasattr(_xgb_model, "get_booster"):
+        return None
+    import xgboost as xgb
+    df = load_test_data()
+    feature_cols = [c for c in df.columns if c != "target_churn"]
+    dmat = xgb.DMatrix(df[feature_cols], feature_names=feature_cols)
+    contribs = _xgb_model.get_booster().predict(dmat, pred_contribs=True)
+    return pd.DataFrame(contribs[:, :-1], columns=feature_cols, index=df.index)
+
+@st.cache_data(show_spinner=False)
+def build_action_list(_model, model_name: str, threshold: float, _xgb_model) -> pd.DataFrame:
+    df = load_test_data()
+    X = df[[c for c in df.columns if c != "target_churn"]]
+    probs = score_customers(_model, model_name)
+    ctx = rr.build_context(X)
+    return rr.recommend_all(X, probs, threshold, shap_matrix(_xgb_model), ctx)
+
 def compute_shap_row(model, X_row, feature_cols):
     """
     Computes exact Tree SHAP values directly via XGBoost's native engine
@@ -588,8 +620,8 @@ def tab_overview(df: pd.DataFrame, model, threshold: float, model_name: str):
 # ─────────────────────────────────────────────────────────────────────────────
 # TAB 2 — Customer Risk Profiler
 # ─────────────────────────────────────────────────────────────────────────────
-def tab_profiler(df: pd.DataFrame, model, threshold: float, model_name: str):
-    st.markdown('<div class="hero-header"><div class="hero-title">Customer Risk Profiler</div><div class="hero-subtitle">Individual churn diagnosis, SHAP explanation, and what-if intervention simulator</div></div>', unsafe_allow_html=True)
+def tab_profiler(df: pd.DataFrame, model, threshold: float, model_name: str, xgb_model=None):
+    st.markdown('<div class="hero-header"><div class="hero-title">Customer Risk Profiler</div><div class="hero-subtitle">Individual churn diagnosis, SHAP explanation, recommended actions and what-if simulator</div></div>', unsafe_allow_html=True)
     st.markdown('<div class="fancy-divider"></div>', unsafe_allow_html=True)
 
     feature_cols = [c for c in df.columns if c != "target_churn"]
@@ -717,6 +749,35 @@ def tab_profiler(df: pd.DataFrame, model, threshold: float, model_name: str):
         except Exception as e:
             st.warning(f"SHAP computation skipped: {e}")
 
+    # ── Recommended retention actions (rule engine) ──
+    st.markdown('<div class="fancy-divider"></div>', unsafe_allow_html=True)
+    st.markdown('<div class="section-header">💡 Recommended Retention Actions</div>', unsafe_allow_html=True)
+    shap_all = shap_matrix(xgb_model)
+    shap_cust = shap_all.loc[idx] if shap_all is not None else None
+    ctx = rr.build_context(df[feature_cols])
+    recs = rr.recommend_one(row, prob, threshold, shap_cust, ctx)
+    if prob < threshold:
+        st.markdown(
+            f'<div class="prescription-box"><div class="prescription-title">✅ No action needed</div>'
+            f'<span style="font-size:13px;color:#94a3b8;">Churn probability {prob*100:.1f}% is below the '
+            f'decision threshold ({threshold:.2f}). Keep monitoring — no retention budget required.</span></div>',
+            unsafe_allow_html=True)
+    else:
+        st.markdown(
+            f'<p style="color:#64748b;font-size:13px;">Urgency: <b style="color:#f1f5f9;">'
+            f'{rr.urgency(prob, threshold)}</b> · {len(recs)} rule(s) matched, strongest SHAP evidence first.</p>',
+            unsafe_allow_html=True)
+        for rank, rec in enumerate(recs, 1):
+            evidence = (f" · SHAP evidence +{rec['evidence']:.3f}" if rec.get("evidence") is not None else "")
+            primary = " (PRIMARY)" if rank == 1 else ""
+            st.markdown(f"""
+            <div class="insight-box" style="margin-bottom:10px;">
+              <div class="insight-title">{rank}. {rec['name']}{primary} <span class="info-chip">{rec['id']}</span></div>
+              <div style="font-size:13px;color:#f1f5f9;margin:4px 0;">➡️ <b>{rec['action']}</b></div>
+              <div style="font-size:12px;color:#94a3b8;">Why: {rec['reason']}{evidence}</div>
+              <div style="font-size:12px;color:#64748b;margin-top:4px;">Channel: {rec['channel']} · Cost: {rec['cost']}</div>
+            </div>""", unsafe_allow_html=True)
+
     # ── What-If Simulator ──
     st.markdown('<div class="fancy-divider"></div>', unsafe_allow_html=True)
     st.markdown('<div class="section-header">🎮 What-If Intervention Simulator</div>', unsafe_allow_html=True)
@@ -773,6 +834,111 @@ def tab_profiler(df: pd.DataFrame, model, threshold: float, model_name: str):
         </div>
         <div style="font-size:13px;color:#10b981;margin-top:8px;">{rescued_text}</div>
         </div>""", unsafe_allow_html=True)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# TAB — Retention Action List (rule-based recommendations for all customers)
+# ─────────────────────────────────────────────────────────────────────────────
+def tab_actions(df: pd.DataFrame, model, threshold: float, model_name: str, xgb_model=None):
+    st.markdown('<div class="hero-header"><div class="hero-title">Retention Action List</div><div class="hero-subtitle">Who to contact, why, and what to offer — rule-based recommendations guided by SHAP</div></div>', unsafe_allow_html=True)
+    st.markdown('<div class="fancy-divider"></div>', unsafe_allow_html=True)
+
+    with st.spinner("Applying retention rules to all customers…"):
+        actions = build_action_list(model, model_name, threshold, xgb_model)
+
+    if xgb_model is None:
+        st.info("Tuned XGBoost model not found — rules are applied without the SHAP check.")
+    elif model_name != "Tuned XGBoost":
+        st.caption(f"Churn probabilities from {model_name}; SHAP evidence for the rules from Tuned XGBoost.")
+
+    at_risk = actions[actions["Rule"] != "-"]
+    n_urgent = int(at_risk["Urgency"].str.startswith("Urgent").sum())
+    n_planned = int(at_risk["Urgency"].str.startswith("Planned").sum())
+    top_segment = at_risk["Segment"].mode().iat[0] if len(at_risk) else "-"
+
+    c1, c2, c3, c4 = st.columns(4)
+    for col, lbl, val, css, note in [
+        (c1, "Customers Needing Action", f"{len(at_risk):,}", "kpi-blue", f"Probability ≥ {threshold:.2f}"),
+        (c2, "Urgent (48 hours)", f"{n_urgent:,}", "kpi-red", "High-risk tier"),
+        (c3, "Planned (weekly)", f"{n_planned:,}", "kpi-amber", "Medium-risk tier"),
+        (c4, "Largest Segment", top_segment, "kpi-green", "Most common primary rule"),
+    ]:
+        size = "" if len(str(val)) < 12 else "font-size:1.1rem;"
+        col.markdown(f"""<div class="kpi-card"><div class="kpi-label">{lbl}</div>
+        <div class="kpi-value {css}" style="{size}">{val}</div>
+        <div class="kpi-delta">{note}</div></div>""", unsafe_allow_html=True)
+
+    st.markdown("<br>", unsafe_allow_html=True)
+
+    # ── Customers per segment, split by urgency ──
+    st.markdown('<div class="section-header">Customers per Retention Segment</div>', unsafe_allow_html=True)
+    if len(at_risk):
+        seg = (at_risk.assign(U=at_risk["Urgency"].str.split(" ").str[0])
+                      .groupby(["Segment", "U"]).size().unstack(fill_value=0))
+        seg = seg.loc[seg.sum(axis=1).sort_values().index]
+        seg_fig = go.Figure()
+        for u, color in [("Urgent", "#ef4444"), ("Planned", "#f59e0b")]:
+            if u in seg.columns:
+                seg_fig.add_trace(go.Bar(y=seg.index, x=seg[u], name=u, orientation="h",
+                                         marker_color=color, text=seg[u], textposition="inside"))
+        seg_fig.update_layout(**PLOTLY_LAYOUT, barmode="stack", height=320,
+                              xaxis_title="Customers", legend=dict(orientation="h", y=-0.2))
+        st.plotly_chart(seg_fig, use_container_width=True, key="act_segments")
+
+    # ── Filters ──
+    st.markdown('<div class="section-header">🎯 Action List</div>', unsafe_allow_html=True)
+    f1, f2, f3 = st.columns(3)
+    urg_opts = ["Urgent (within 48 hours)", "Planned (next weekly campaign)"]
+    sel_urg = f1.multiselect("Urgency", urg_opts, default=urg_opts, key="act_urg")
+    seg_opts = sorted(at_risk["Segment"].unique().tolist())
+    sel_seg = f2.multiselect("Segment", seg_opts, default=seg_opts, key="act_seg")
+    cost_opts = [c for c in ["Low", "Medium", "High"] if c in at_risk["Cost Level"].unique()]
+    sel_cost = f3.multiselect("Cost level", cost_opts, default=cost_opts, key="act_cost")
+
+    view = at_risk[at_risk["Urgency"].isin(sel_urg) & at_risk["Segment"].isin(sel_seg)
+                   & at_risk["Cost Level"].isin(sel_cost)].sort_values("Churn Probability", ascending=False)
+    view = view.assign(**{"Customer ID": [f"#{i:05d}" for i in view.index]})
+    cols = ["Customer ID", "Churn Probability", "Urgency", "Segment", "Reason",
+            "Recommended Action", "Channel", "Cost Level", "Rules Matched"]
+    if "Top SHAP Risk Drivers" in view.columns:
+        cols.append("Top SHAP Risk Drivers")
+    view = view[cols]
+
+    st.caption(f"Showing {len(view):,} of {len(at_risk):,} at-risk customers, highest risk first. "
+               "Look up any Customer ID in the Customer Risk Profiler tab for the full explanation.")
+    st.dataframe(
+        view, use_container_width=True, hide_index=True, height=420,
+        column_config={
+            "Churn Probability": st.column_config.ProgressColumn(
+                "Churn Probability", format="%.2f", min_value=0.0, max_value=1.0),
+            "Reason": st.column_config.TextColumn(width="large"),
+            "Recommended Action": st.column_config.TextColumn(width="large"),
+        },
+    )
+    st.download_button(
+        "⬇️ Download action list (CSV)", view.to_csv(index=False).encode("utf-8"),
+        file_name=f"retention_action_list_threshold_{threshold:.2f}.csv",
+        mime="text/csv", key="act_download",
+    )
+
+    # ── Knowledge base ──
+    with st.expander("📚 Rule knowledge base — how recommendations are made"):
+        st.markdown(
+            "Each customer predicted to churn is checked against the IF-THEN rules below. "
+            "A rule only fires if its IF-condition is true **and** the SHAP values of its driver "
+            "features show that this behaviour is pushing the customer towards churn. When several "
+            "rules fire, the one with the strongest SHAP evidence becomes the primary action. "
+            "Customers at risk that match no rule get the general retention action.")
+        kb = pd.DataFrame([{
+            "Rule": r["id"], "Segment": r["name"], "IF": r["if_text"],
+            "THEN (action)": r["action"], "Channel": r["channel"], "Cost": r["cost"],
+            "SHAP drivers checked": ", ".join(rr.label(f) for f in r["drivers"]),
+        } for r in rr.RULES] + [{
+            "Rule": rr.FALLBACK["id"], "Segment": rr.FALLBACK["name"],
+            "IF": "At risk and no other rule fires", "THEN (action)": rr.FALLBACK["action"],
+            "Channel": rr.FALLBACK["channel"], "Cost": rr.FALLBACK["cost"], "SHAP drivers checked": "-",
+        }])
+        st.dataframe(kb, use_container_width=True, hide_index=True)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -896,8 +1062,11 @@ def main():
     <div class="fancy-divider"></div>
     """, unsafe_allow_html=True)
 
-    tab1, tab2, tab3 = st.tabs([
+    xgb_model = models.get("Tuned XGBoost")   # SHAP source for the rule engine
+
+    tab1, tab2, tab3, tab4 = st.tabs([
         "📊  Executive Overview",
+        "🎯  Retention Action List",
         "🔎  Customer Risk Profiler",
         "🏥  Model Health & Diagnostics",
     ])
@@ -905,8 +1074,10 @@ def main():
     with tab1:
         tab_overview(df, active_model, threshold, model_name)
     with tab2:
-        tab_profiler(df, active_model, threshold, model_name)
+        tab_actions(df, active_model, threshold, model_name, xgb_model)
     with tab3:
+        tab_profiler(df, active_model, threshold, model_name, xgb_model)
+    with tab4:
         tab_model_health()
 
 

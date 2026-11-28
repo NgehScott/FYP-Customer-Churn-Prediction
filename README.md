@@ -105,10 +105,11 @@ Using **SHAP TreeExplainer**, we decomposed individual feature contributions acr
 
 ## 🖥️ Interactive Streamlit Dashboard
 
-The project includes an interactive web dashboard ([`app.py`](app.py)) with three core modules:
+The project includes an interactive web dashboard ([`app.py`](app.py)) with four core modules:
 1. **📊 Executive Overview:** Real-time portfolio KPI metrics (21,605 customers, churn rate, high-risk count), risk donut chart, probability distribution histogram, and live confusion matrix.
-2. **🔎 Customer Risk Profiler:** Individual customer lookup, animated churn probability gauge meter, local SHAP waterfall explanation, and an interactive **What-If simulation sandbox**.
-3. **🏥 Model Health & Diagnostics:** Model benchmark bar charts, multi-model confusion matrix heatmaps, and embedded SHAP global insights.
+2. **🎯 Retention Action List:** Rule-based decision engine (`retention_rules.py`) that couples SHAP risk drivers with marketing actions, segmented by urgency, customer tier, channel, and cost.
+3. **🔎 Customer Risk Profiler:** Individual customer lookup, animated churn probability gauge meter, local SHAP waterfall explanation, rule-based retention prescription, and an interactive **What-If simulation sandbox**.
+4. **🏥 Model Health & Diagnostics:** Model benchmark bar charts, multi-model confusion matrix heatmaps, and embedded SHAP global insights.
 
 To run the dashboard locally:
 ```bash
@@ -121,6 +122,7 @@ python -m streamlit run app.py
 
 ```text
 ├── app.py                            # Streamlit interactive dashboard application
+├── retention_rules.py                # Rule-based retention decision engine (Prescriptive XAI)
 ├── fyp_churn_pipeline.ipynb          # End-to-end Jupyter Notebook (Colab ready)
 ├── model_results.csv                 # Exported model performance metrics
 ├── shap_summary.csv                  # Exported SHAP feature ranking & correlation
