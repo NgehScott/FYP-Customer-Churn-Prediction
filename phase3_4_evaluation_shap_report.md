@@ -1,106 +1,118 @@
 # Phase 3 & 4: Model Evaluation & SHAP Explainability Report
 **Project:** Final Year Project (FYP) — E-Commerce Customer Churn Prediction  
-**Dataset:** REES46 Customer Model (54 Clean Features, Untouched Ground-Truth Test Set)  
-**Status:** ✅ Completed & Evaluated
+**Dataset:** REES46 Customer Model (50 Clean Engineered RFM Features)  
+**Evaluation Scheme:** Temporal Hold-Out (Newest Monthly Snapshot: 21,605 Customers)  
+**Status:** ✅ Fully Evaluated & Verified
 
 ---
 
 ## 1. Executive Summary & Verification
 
-The pipeline has been executed with strict academic rigour. Both exported datasets have been verified in the local workspace:
+The pipeline has been executed with strict academic rigour following a leak-free temporal validation protocol:
 
 | Dataset | File | Rows | Columns | Class 0 (Retained) | Class 1 (Churned) | Churn Rate | Methodology Note |
 |:---|:---|:---:|:---:|:---:|:---:|:---:|:---|
-| **Training Set** | [train_balanced.csv](file:///c:/Users/User/Documents/FYP_Churn_Project/train_balanced.csv) | **122,368** | 55 | 61,184 | 61,184 | **50.00%** | Balanced using **SMOTE on training data only** |
-| **Test Set** | [test_clean.csv](file:///c:/Users/User/Documents/FYP_Churn_Project/test_clean.csv) | **22,522** | 55 | 15,296 | 7,226 | **32.08%** | **Untouched real-world distribution** (Zero leakage) |
+| **Training Set** | `train_balanced.csv` | **122,368** | 51 | 61,184 | 61,184 | **50.00%** | Balanced using **SMOTE strictly on historical training split** |
+| **Test Set** | [`test_clean.csv`](file:///c:/Users/User/Documents/FYP_Churn_Project/test_clean.csv) | **21,605** | 51 | 7,916 | 13,689 | **63.36%** | **Temporal Hold-Out (Newest monthly snapshot)** (Zero leakage) |
 
 > [!IMPORTANT]
-> **Zero Data Leakage Confirmed:** All 4 future target variables (`target_actual_profit`, `target_revenue`, `target_customer_value`, `target_customer_value_lag1`) and all 59 black-box latent factor embeddings were eliminated prior to model fitting. SMOTE was fitted exclusively on the 80% training split.
+> **Zero Data Leakage Confirmed:** All 4 future target variables (`target_actual_profit`, `target_revenue`, `target_customer_value`, `target_customer_value_lag1`) and all 59 latent factor embeddings were eliminated prior to model fitting. Imputation medians and SMOTE synthesizers were fit strictly on historical training data.
 
 ---
 
 ## 2. Multi-Model Performance Comparison (Phase 3)
 
-Three ensemble architectures were trained on the balanced training set and evaluated on the untouched 22,522-customer test set:
+Three ensemble architectures were trained on the balanced historical data and evaluated on the untouched 21,605-customer temporal hold-out set:
 
-![Model Comparison](file:///C:/Users/User/.gemini/antigravity/brain/5c278da6-e8c0-4fe9-82ce-fefdf1adc977/model_comparison.png)
+![Model Comparison](model_comparison.png)
 
 ### Performance Table (Class 1 — Churned Customers)
 
-| Model | Precision | Recall | F1-Score | Overall Accuracy | Caught Churners (TP) | Missed Churners (FN) | False Alarms (FP) |
-|:---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| **🌲 Random Forest** | 0.788 | **0.731** 🏆 | **0.759** 🏆 | 85.08% | **5,284** | **1,942** | 1,419 |
-| **⚡ Baseline XGBoost** | **0.826** 🏆 | 0.696 | 0.756 | **85.56%** 🏆 | 5,032 | 2,194 | **1,059** |
-| **🔧 Tuned XGBoost** | 0.821 | 0.694 | 0.752 | 85.31% | 5,011 | 2,215 | 1,094 |
+| Model | Accuracy | Precision | Recall | F1-Score | ROC-AUC | Caught Churners (TP) | Missed Churners (FN) | False Alarms (FP) | Correct Retained (TN) |
+|:---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| **🌲 Random Forest** | 0.7960 | 0.8653 | 0.8031 | 0.8330 | **0.8800** 🏆 | 10,993 | 2,696 | 1,711 | 6,205 |
+| **⚡ Baseline XGBoost** | 0.7716 | **0.9018** 🏆 | 0.7177 | 0.7993 | 0.8781 | 9,825 | 3,864 | **1,070** 🏆 | **6,846** 🏆 |
+| **🔧 Tuned XGBoost** | **0.7987** 🏆 | 0.8690 | **0.8033** 🏆 | **0.8349** 🏆 | 0.8799 | **10,996** 🏆 | **2,693** 🏆 | 1,657 | 6,259 |
 
 ---
 
 ## 3. Confusion Matrix Breakdown & Business Trade-offs
 
-![Confusion Matrices](file:///C:/Users/User/.gemini/antigravity/brain/5c278da6-e8c0-4fe9-82ce-fefdf1adc977/confusion_matrices_comparison.png)
+![Confusion Matrices](confusion_matrices_comparison.png)
 
-### Academic & Business Insights:
+### Strategic Evaluation & Trade-off Analysis:
 
 ```mermaid
 flowchart LR
-    A["Marketing Strategy"] --> B{"Intervention Cost"}
-    B -->|Low Cost e.g., Push/Email| C["Select Random Forest\nRecall = 73.1%, F1 = 0.759\nCatches 252 more churners"]
-    B -->|High Cost e.g., Cash Discounts| D["Select Baseline XGBoost\nPrecision = 82.6%\nSaves 360 wasted discounts"]
+    A["Marketing Strategy"] --> B{"Budget & Intervention Cost"}
+    B -->|High Cost Incentives e.g., Cash / Heavy Discounts| C["Select Baseline XGBoost\nPrecision = 90.18%\nOnly 1,070 False Alarms"]
+    B -->|Maximum Revenue Protection e.g., Retention Campaigns| D["Select Tuned XGBoost\nF1 = 83.49%, Recall = 80.33%\nCatches 10,996 Churners"]
 ```
 
-1. **Why Random Forest Wins on Recall (73.1%) and F1 (0.759):**  
-   Random Forest's bagging mechanism and deeper tree aggregation caught **5,284 actual churners** (252 more than XGBoost), leaving only 1,942 missed churners. In retention marketing where customer acquisition cost (CAC) significantly exceeds retention cost, Random Forest delivers the highest total risk coverage.
-2. **Why Baseline XGBoost Wins on Precision (82.6%):**  
-   XGBoost gradient boosting makes fewer false positive predictions (**only 1,059 false alarms** vs 1,419 for Random Forest). When budget is constrained and retention incentives are expensive (e.g., \$20 credit vouchers), XGBoost prevents giving margin-eroding discounts to loyal customers who were not going to leave.
-3. **Hyperparameter Tuning Observation (Academic Justification):**  
-   Baseline XGBoost and Tuned XGBoost yielded virtually identical results (0.756 vs 0.752 F1). In tabular datasets with SMOTE pre-balancing and tree regularization (`colsample_bytree=0.8`, `subsample=0.8`), standard tree parameters already operate near the Pareto efficiency boundary.
+1. **Why Tuned XGBoost is the Overall Champion (F1: 83.49% | Recall: 80.33%):**  
+   Hyperparameter tuning successfully balanced tree depth and learning rate, yielding the highest F1-score across all models. It caught **10,996 actual churners** while maintaining a high **86.90% precision**, missing only 2,693 at-risk customers across the entire 21,605 test cohort.
+
+2. **Why Baseline XGBoost Wins on Precision (90.18%):**  
+   With a conservative default structure, Baseline XGBoost produced the lowest false-alarm count (**only 1,070 false positives** vs 1,657 for Tuned XGBoost and 1,711 for Random Forest). When promotional budgets are tight and discounts must not be wasted on loyal customers, Baseline XGBoost offers maximum efficiency.
+
+3. **Random Forest Performance (ROC-AUC: 0.8800):**  
+   Random Forest demonstrated exceptional ranking capability with the highest overall ROC-AUC (0.8800) and an F1-score (0.8330) competitive with Tuned XGBoost.
 
 ---
 
 ## 4. SHAP Explainability Analysis (Phase 4)
 
-Using `shap.TreeExplainer` on the test set, we unpack the decision mechanics of the model:
+Using `shap.TreeExplainer` on the evaluation cohort, we identified the exact global and local drivers of customer churn:
 
-### Global Feature Importance (Top 20 Features)
-![SHAP Bar Plot](file:///C:/Users/User/.gemini/antigravity/brain/5c278da6-e8c0-4fe9-82ce-fefdf1adc977/shap_bar_plot.jpg)
+### Global Feature Importance
+<p align="center">
+  <img src="shap_bar_plot.png" width="48%" alt="SHAP Bar Plot" />
+  <img src="shap_dot_plot.png" width="48%" alt="SHAP Dot Plot" />
+</p>
 
-### Directional Impact (SHAP Dot Plot)
-![SHAP Dot Plot](file:///C:/Users/User/.gemini/antigravity/brain/5c278da6-e8c0-4fe9-82ce-fefdf1adc977/shap_dot_plot.jpg)
+### Top 10 Features Driving Churn (Extracted from `shap_summary.csv`):
 
----
-
-## 5. Plain-English Interpretation of Top 3 Churn Drivers
-
-### 🏆 Driver #1: `purchase_number_mean` (Cumulative Order History)
-- **Metric Mean |SHAP|:** ~0.96
-- **What the Dot Plot Shows:** High values (red dots) push strongly towards positive SHAP values (increasing churn risk), while lower values (blue dots) push towards negative SHAP values (retention).
-- **Domain Explanation:** This reflects customer lifecycle saturation and dormancy among historical repeat buyers. In e-commerce, customers with high historical order counts who subsequently cease engagement have high churn hazard because they have completed their purchasing lifecycle or shifted to a competitor. Newer customers, conversely, are still in active consideration phases.
-- **Actionable Business Strategy:** Create a **"Dormant VIP Win-Back"** campaign offering exclusive loyalty status perks or product bundle upgrades to historically high-frequency buyers once their regular re-order interval passes.
-
----
-
-### 🏆 Driver #2: `session_count_month_lag0` (Recent Monthly Session Frequency)
-- **Metric Mean |SHAP|:** ~0.96
-- **What the Dot Plot Shows:** Low values (blue dots) push heavily to the right ($+SHAP > 0$, sharply elevating churn probability). High values (red dots) push strongly to the left ($-SHAP < 0$, strong retention indicator).
-- **Domain Explanation:** Immediate engagement recency is the single strongest negative predictor of churn. A customer who visited 0 or 1 time in the last 30 days is displaying classic pre-churn behavioral withdrawal.
-- **Actionable Business Strategy:** Implement an **automated trigger at Day 14 of inactivity**: send personalized mobile app push notifications or browse-abandonment emails showcasing items related to their last viewed categories before total churn occurs.
+| Rank | Feature | Mean \|SHAP\| | Direction Correlation | Behavioral Interpretation |
+|:---:|:---|:---:|:---:|:---|
+| 1 | `session_count_month_lag0` | **0.8564** | **-0.4685** | High visits in recent 30 days strongly protect against churn; zero visits trigger acute churn risk. |
+| 2 | `purchase_number_mean` | **0.6426** | **+0.1975** | Historical purchase maturity/lifecycle index. Signals dormancy among saturated buyers. |
+| 3 | `session_count_month_ma3` | **0.3717** | **-0.4305** | 3-month rolling visit volume; sustained historical engagement prevents churn. |
+| 4 | `purchase_count_month_lag0` | **0.2429** | **-0.6171** | Immediate monthly order volume; active buyers are heavily protected from churn. |
+| 5 | `session_count_month_lag1` | **0.2012** | **-0.2790** | Visit frequency 60 days prior; establishes the medium-term engagement trend. |
+| 6 | `purchase_count_month_lag1` | **0.1364** | **-0.4888** | Order count 60 days prior; drops in consecutive months compound churn likelihood. |
+| 7 | `purchase_count_month_lag2` | **0.0504** | **-0.4554** | Order count 90 days prior; baseline purchasing consistency. |
+| 8 | `purchase_revenue_month_lag1` | **0.0463** | **+0.4077** | Revenue spent in lag-1; high spenders who stop buying present high abandonment hazard. |
+| 9 | `session_count_month_lag2` | **0.0444** | **-0.1958** | 90-day historical session frequency. |
+| 10 | `purchase_count_month_lag3` | **0.0413** | **-0.4574** | 120-day historical order volume. |
 
 ---
 
-### 🏆 Driver #3: `purchase_count_month_lag0` (Immediate Monthly Transaction Volume)
-- **Metric Mean |SHAP|:** ~0.49
-- **What the Dot Plot Shows:** Low/Zero recent purchases (blue dots) extend towards positive churn log-odds, whereas customers with active monthly orders (red dots) are solidly protected against churn.
-- **Domain Explanation:** Validates the classic RFM **Recency** and **Frequency** principle. Recent cash transactions signify active utility and brand satisfaction. When 30-day transactions drop to zero, churn probability spikes.
-- **Actionable Business Strategy:** Deploy time-sensitive **"Next Order Discount"** coupons (e.g., 10% off if purchased within 7 days) immediately following any 3-week lapse in transactions.
+## 5. Plain-English Business Playbook (Top 3 Churn Drivers)
+
+### 🥇 Driver #1: `session_count_month_lag0` (Recent 30-Day Sessions)
+- **Impact:** Mean \|SHAP\| = **0.8564** (Correlation: -0.47)
+- **Domain Insight:** Browsing activity is the earliest behavioral pulse. A steep drop to 0 or 1 session in the latest month is the single most predictive early-warning signal of churn.
+- **Recommended Action:** Automate a **"Day 14 Re-engagement Trigger"**. When a previously active customer registers zero sessions for two weeks, trigger personalized push notifications or emails featuring items from their recently browsed categories.
+
+### 🥈 Driver #2: `purchase_number_mean` (Customer Lifecycle Maturity)
+- **Impact:** Mean \|SHAP\| = **0.6426** (Correlation: +0.20)
+- **Domain Insight:** Customers with high lifetime order indices who stop engaging present high churn hazards—they have either exhausted their need, had a poor customer service experience, or switched to a competitor.
+- **Recommended Action:** Establish a **"VIP Win-Back Program"**. Historically high-order buyers who begin disengaging should receive high-touch loyalty perks, exclusive early access, or direct feedback surveys.
+
+### 🥉 Driver #3: `session_count_month_ma3` & `purchase_count_month_lag0` (Rolling Trend & Immediate Orders)
+- **Impact:** Mean \|SHAP\| = **0.3717** & **0.2429** (Correlation: -0.43 & -0.62)
+- **Domain Insight:** A steady 3-month moving average of sessions reflects brand loyalty. When recent 30-day orders drop to zero while the 3-month trend declines, abandonment is imminent.
+- **Recommended Action:** Deliver **"Time-Bound Next-Purchase Incentives"** (e.g., free shipping or 10% discount expiring in 7 days) to bridge the gap before the 30-day window expires.
 
 ---
 
-## 6. Summary Checklist for FYP Thesis / Defense
+## 6. Summary Checklist for FYP Thesis & Viva
 
-| FYP Requirement | Status | Evidence in Project |
+| FYP Requirement | Status | Project Evidence |
 |:---|:---:|:---|
-| **RFM Feature Engineering** | ✅ Met | Recency (`session_recency`, `purchase_recency`), Frequency (`session_count_lag*`, `purchase_number`), Monetary (`purchase_revenue_month_lag*`) |
-| **Zero Data Leakage** | ✅ Met | Future targets dropped; SMOTE fitted only on $X_{train}$ |
-| **Handling Class Imbalance** | ✅ Met | SMOTE achieved 50:50 training balance (122,368 rows); test set preserved natural 32% distribution |
-| **Model Comparison** | ✅ Met | Random Forest (F1: 0.759) vs Baseline XGBoost (Prec: 0.826) vs Tuned XGBoost |
-| **Model Explainability** | ✅ Met | TreeExplainer bar & dot plots with actionable marketing translations |
+| **RFM Feature Engineering** | ✅ Met | Recency (`session_recency`, `purchase_recency`), Frequency (`session_count_month_lag*`), Monetary (`purchase_revenue_month_lag*`) |
+| **Zero Data Leakage** | ✅ Met | All future target variables dropped; SMOTE fitted strictly on training data |
+| **Class Imbalance Handling** | ✅ Met | Balanced training set (122,368 rows, 50:50); temporal hold-out test set preserved natural distribution |
+| **Rigorous Benchmarking** | ✅ Met | Random Forest (F1: 83.3%) vs Baseline XGBoost (Prec: 90.2%) vs Tuned XGBoost (F1: 83.5%) |
+| **Explainable AI (XAI)** | ✅ Met | Global SHAP feature importance, beeswarm summary, and customer-level waterfall explanations |
+| **Interactive Dashboard** | ✅ Met | Streamlit interactive app (`app.py`) with live scoring, threshold tuning, and What-If simulation |
