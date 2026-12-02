@@ -182,18 +182,28 @@ python -m streamlit run app.py
 ├── requirements.txt
 └── README.md
 ```
-Model files (`*.joblib`), `train_balanced.csv` and the raw 261 MB CSV are generated or kept locally.
+The trained models (`*.joblib`, about 25 MB) are included; `train_balanced.csv` and the raw 261 MB CSV are kept locally.
 
 ---
 
 ## 🚀 How to Run
 
+### Run the dashboard only (no dataset needed)
+The trained models (`*.joblib`) and the test set (`test_clean.csv`) are included in the repository.
 ```bash
-pip install -r requirements.txt seaborn ipykernel
+git clone https://github.com/NgehScott/FYP-Customer-Churn-Prediction.git
+cd FYP-Customer-Churn-Prediction
+python -m venv .venv
+.venv\Scripts\activate            # Windows  (macOS/Linux: source .venv/bin/activate)
+pip install -r requirements.txt
+python -m streamlit run app.py      # or double-click run_app.bat on Windows
 ```
-1. Put `rees46_customer_model.csv` in the project folder.
-2. Open `fyp_churn_pipeline.ipynb` and **Run All**. Tuning takes the longest; set `TUNE_ITER = 3` in Step 9 for a quick trial.
-3. Start the dashboard: `python -m streamlit run app.py`.
+Use the library versions listed at the top of `requirements.txt` if a saved model fails to load.
+
+### Re-run the full pipeline (optional)
+1. Put the raw `rees46_customer_model.csv` (261 MB, not in the repository) in the project folder.
+2. `pip install ipykernel`, open `fyp_churn_pipeline.ipynb` and **Run All**. Tuning takes the longest; set `TUNE_ITER = 3` in Step 9 for a quick trial.
+3. Steps 15b–19 can also be run on their own (after Step 1) to refresh the confidence intervals, the deployed LightGBM model and the SHAP outputs.
 
 > On Windows, keep `SEARCH_JOBS = 1` (Step 9). Running the search in parallel processes can exhaust memory (WinError 1450).
 

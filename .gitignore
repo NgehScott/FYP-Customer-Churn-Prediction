@@ -2,8 +2,8 @@
 rees46_customer_model.csv
 train_balanced.csv
 
-# Trained model binaries (too large for GitHub — keep locally)
-*.joblib
+# Trained model binaries: the *.joblib files ARE committed (about 25 MB in total, all
+# under GitHub's 100 MB limit) so the dashboard runs right after cloning.
 *.pkl
 *.pickle
 
