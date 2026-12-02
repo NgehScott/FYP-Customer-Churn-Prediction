@@ -1,4 +1,6 @@
-# 🛒 E-Commerce Customer Churn Prediction & Explainable AI (XAI) Retention System
+# 🛒 ChurnSight — E-Commerce Customer Churn Prediction & Explainable AI (XAI) Retention System
+
+> *See who's leaving, and why.*
 
 [![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12-blue.svg)](https://www.python.org/)
 [![Scikit-Learn](https://img.shields.io/badge/scikit--learn-1.3+-orange.svg)](https://scikit-learn.org/)

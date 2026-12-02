@@ -1,6 +1,6 @@
 """
 ╔══════════════════════════════════════════════════════════════════════════╗
-║   E-Commerce Churn Intelligence & Retention System                      ║
+║   ChurnSight — E-Commerce Churn Prediction & Retention System          ║
 ║   FYP Dashboard — Streamlit + Plotly + SHAP                            ║
 ╚══════════════════════════════════════════════════════════════════════════╝
 """
@@ -27,7 +27,7 @@ warnings.filterwarnings("ignore")
 # PAGE CONFIGURATION
 # ─────────────────────────────────────────────────────────────────────────────
 st.set_page_config(
-    page_title="Churn Intelligence | FYP",
+    page_title="ChurnSight | Churn Prediction Dashboard",
     page_icon="🛒",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -466,8 +466,8 @@ def render_sidebar(models: dict) -> tuple[object, str, float]:
         st.markdown("""
         <div style='text-align:center; padding:16px 0 24px;'>
           <div style='font-size:2.2rem;'>🛒</div>
-          <div style='font-size:15px; font-weight:700; color:#f1f5f9; margin-top:4px;'>Churn Intelligence</div>
-          <div style='font-size:11px; color:#64748b; letter-spacing:.5px;'>E-Commerce FYP Dashboard</div>
+          <div style='font-size:15px; font-weight:700; color:#f1f5f9; margin-top:4px;'>ChurnSight</div>
+          <div style='font-size:11px; color:#64748b; letter-spacing:.5px;'>See who's leaving, and why</div>
         </div>
         """, unsafe_allow_html=True)
 
@@ -1432,10 +1432,10 @@ def main():
       <span style="font-size:2rem;">🛒</span>
       <div>
         <div style="font-size:22px;font-weight:800;color:#f1f5f9;">
-          E-Commerce Churn Intelligence System
+          ChurnSight
         </div>
         <div style="font-size:13px;color:#64748b;">
-          REES46 Dataset · LightGBM · SHAP Explainability · Rule-Based Retention · FYP Dashboard
+          E-Commerce Churn Prediction &amp; Retention System · LightGBM · SHAP Explainability · Rule-Based Retention
         </div>
       </div>
     </div>
