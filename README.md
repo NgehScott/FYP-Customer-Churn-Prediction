@@ -2,116 +2,159 @@
 
 [![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12-blue.svg)](https://www.python.org/)
 [![Scikit-Learn](https://img.shields.io/badge/scikit--learn-1.3+-orange.svg)](https://scikit-learn.org/)
+[![LightGBM](https://img.shields.io/badge/LightGBM-4.0+-green.svg)](https://lightgbm.readthedocs.io/)
 [![XGBoost](https://img.shields.io/badge/XGBoost-2.0+-red.svg)](https://xgboost.readthedocs.io/)
 [![SHAP](https://img.shields.io/badge/SHAP-Explainable%20AI-brightgreen.svg)](https://shap.readthedocs.io/)
 [![Streamlit](https://img.shields.io/badge/Streamlit-Dashboard-FF4B4B.svg)](https://streamlit.io/)
-[![Colab Ready](https://img.shields.io/badge/Google%20Colab-Ready-yellow.svg)](https://colab.research.google.com/)
 
-An end-to-end Machine Learning and Explainable AI (XAI) system designed to predict customer churn in high-volume e-commerce platforms. Built as an undergraduate **Final Year Project (FYP)** using the multi-category **REES46 eCommerce dataset**.
-
----
-
-## 📌 Executive Summary & Problem Statement
-
-Customer acquisition in competitive e-commerce markets is estimated to cost **5× to 7× more** than retaining existing customers. This project provides an enterprise-grade solution that:
-1. **Detects At-Risk Customers Early:** Uses advanced ensemble tree algorithms (Random Forest & XGBoost) to identify customers likely to churn before they abandon the platform.
-2. **Mitigates Target Leakage:** Enforces strict temporal data engineering to eliminate future data leakage and dimensional redundancy.
-3. **Explains Predictions (XAI):** Employs **SHAP (SHapley Additive exPlanations)** to uncover the specific behavioral root causes behind each customer's churn risk.
-4. **Delivers an Interactive Dashboard:** Deploys a modern Streamlit web application for real-time customer risk scoring, threshold tuning, and What-If retention simulation.
+An end-to-end Machine Learning and Explainable AI (XAI) system that predicts customer churn on an e-commerce platform, explains each prediction, and recommends a retention action. Built as an undergraduate **Final Year Project (FYP)** on the **REES46 eCommerce customer model dataset**.
 
 ---
 
-## 🔬 Methodology & Architecture
+## 📌 Executive Summary
+
+Acquiring a new customer is estimated to cost **5× to 7× more** than keeping an existing one. This project:
+1. **Detects at-risk customers early** — eight models (two simple baselines, three ensembles, three tuned ensembles) are compared on a leak-free temporal hold-out.
+2. **Prevents data leakage** — future-derived targets, black-box latent factors and calendar-period features are removed, and the train/test split is by time, so no customer's future is used to predict their past.
+3. **Explains predictions (XAI)** — SHAP shows which behaviours push each customer towards churn.
+4. **Recommends actions** — a SHAP-guided rule-based engine (`retention_rules.py`) turns each prediction into a concrete retention action, delivered through a Streamlit dashboard.
+
+---
+
+## 🔬 Methodology
 
 ```
-                                  [ REES46 Raw Dataset ]
-                              (112,610 monthly customer snapshots)
-                                            │
-                                            ▼
-                    ┌───────────────────────────────────────────────┐
-                    │          PHASE 1: DATA AUDIT & HYGIENE        │
-                    │ • Dropped 4 future leakage targets            │
-                    │ • Dropped 59 latent factors & 3 ID columns    │
-                    │ • Eliminated 155 redundant aggregates         │
-                    │ • Retained 50 high-signal RFM mean features   │
-                    └───────────────────────┬───────────────────────┘
-                                            │
-                                            ▼
-                    ┌───────────────────────────────────────────────┐
-                    │     PHASE 2: PREPROCESSING & TEMPORAL SPLIT   │
-                    │ • Temporal Hold-Out (Newest snapshot: 21,605) │
-                    │ • Median Imputation (fit on train only)       │
-                    │ • SMOTE applied strictly to Historical Train  │
-                    │   - Train: 122,368 rows (50% / 50% balanced)  │
-                    │   - Test:  21,605 rows (untouched temporal)   │
-                    └───────────────────────┬───────────────────────┘
-                                            │
-                                            ▼
-                    ┌───────────────────────────────────────────────┐
-                    │        PHASE 3: BENCHMARKING & TUNING         │
-                    │ • Random Forest Classifier                    │
-                    │ • Baseline XGBoost                            │
-                    │ • Hyperparameter Tuned XGBoost                │
-                    └───────────────────────┬───────────────────────┘
-                                            │
-                                            ▼
-                    ┌───────────────────────────────────────────────┐
-                    │     PHASE 4 & 5: XAI & STREAMLIT DASHBOARD    │
-                    │ • TreeExplainer Global & Local Feature Drivers│
-                    │ • Interactive What-If Counterfactual Sandbox  │
-                    │ • Actionable Marketing Retention Playbook     │
-                    └───────────────────────────────────────────────┘
+                         [ REES46 Raw Dataset ]
+          112,610 monthly snapshots of 21,605 customers × 276 columns
+                                   │
+                                   ▼
+          ┌──────────────────────────────────────────────────┐
+          │ PHASE 1: DATA AUDIT                              │
+          │ • Drop 4 future-leakage targets                  │
+          │ • Drop 59 black-box latent factors, 3 IDs        │
+          │ • Drop 155 redundant aggregates (_sum/_min/...)  │
+          │ • Drop 5 calendar-period features (start_year…)  │
+          │ • Keep 49 interpretable RFM-style features       │
+          └────────────────────────┬─────────────────────────┘
+                                   ▼
+          ┌──────────────────────────────────────────────────┐
+          │ PHASE 2: TEMPORAL SPLIT & PRE-PROCESSING         │
+          │ • Train: snapshots 1–6 (91,005 rows, 24.7% churn)│
+          │ • Test:  snapshot 0, newest (21,605, 63.4% churn)│
+          │ • Median imputation fitted on train only         │
+          │ • SMOTE on train only → 137,128 rows (50:50)     │
+          └────────────────────────┬─────────────────────────┘
+                                   ▼
+          ┌──────────────────────────────────────────────────┐
+          │ PHASE 3: 8-MODEL BENCHMARK (ranked by ROC-AUC)   │
+          │ • Baselines: Logistic Regression, Decision Tree  │
+          │ • Ensembles: Random Forest, XGBoost, LightGBM    │
+          │ • Tuned: RF, XGBoost, LightGBM (equal budget,    │
+          │   customer-grouped CV, SMOTE inside each fold)   │
+          │ • Robustness: 2nd hold-out (train 2–6, test 1)   │
+          └────────────────────────┬─────────────────────────┘
+                                   ▼
+          ┌──────────────────────────────────────────────────┐
+          │ PHASE 4 & 5: SHAP + RULE ENGINE + DASHBOARD      │
+          │ • SHAP TreeExplainer (global + per customer)     │
+          │ • SHAP-gated IF-THEN retention rules             │
+          │ • Streamlit dashboard with action list export    │
+          └──────────────────────────────────────────────────┘
 ```
+
+**Why a temporal split?** Each customer appears in up to 7 monthly snapshots. A random split would put the same customer in both train and test and inflate the scores. Training on older snapshots and testing on the newest one matches real use: learn from the past, predict next month.
 
 ---
 
-## 📊 Model Evaluation & Benchmarks
+## 📊 Model Evaluation (8 Models)
 
-All models were evaluated on the **untouched temporal hold-out test set (21,605 customers)**:
+Evaluated on the **untouched newest snapshot (21,605 customers, 63.4% churn)**. Ranked by **ROC-AUC**, which does not depend on the decision threshold. Precision, Recall, F1 and Accuracy are at threshold 0.50. Predicting "churn" for everyone would already give 63.4% accuracy, so accuracy alone is misleading.
 
-| Model | Accuracy | Precision | Recall | F1-Score | ROC-AUC | Caught Churners (TP) | Missed Churners (FN) | False Alarms (FP) | Correct Retained (TN) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **🌲 Random Forest** | 0.7960 | 0.8653 | 0.8031 | 0.8330 | **0.8800** 🏆 | 10,993 | 2,696 | 1,711 | 6,205 |
-| **⚡ Baseline XGBoost** | 0.7716 | **0.9018** 🏆 | 0.7177 | 0.7993 | 0.8781 | 9,825 | 3,864 | **1,070** 🏆 | **6,846** 🏆 |
-| **🔧 Tuned XGBoost** | **0.7987** 🏆 | 0.8690 | **0.8033** 🏆 | **0.8349** 🏆 | 0.8799 | **10,996** 🏆 | **2,693** 🏆 | 1,657 | 6,259 |
+| Rank | Model | Group | ROC-AUC | F1 | Precision | Recall | Accuracy |
+|:---:|:---|:---|:---:|:---:|:---:|:---:|:---:|
+| 1 | **LightGBM** (deployed) | Ensemble | **0.8814** | 0.8029 | **0.9049** | 0.7216 | 0.7756 |
+| 2 | Tuned LightGBM | Tuned ensemble | 0.8808 | 0.8004 | 0.9040 | 0.7181 | 0.7731 |
+| 3 | Random Forest | Ensemble | 0.8800 | **0.8330** | 0.8653 | 0.8031 | **0.7960** |
+| 4 | Tuned Random Forest | Tuned ensemble | 0.8799 | 0.8215 | 0.8793 | 0.7708 | 0.7878 |
+| 5 | Tuned XGBoost | Tuned ensemble | 0.8798 | 0.8077 | 0.8980 | 0.7339 | 0.7786 |
+| 6 | XGBoost | Ensemble | 0.8781 | 0.7993 | 0.9018 | 0.7177 | 0.7716 |
+| 7 | Decision Tree | Baseline | 0.8745 | 0.8285 | 0.8698 | 0.7909 | 0.7925 |
+| 8 | Logistic Regression | Baseline | 0.7879 | 0.8176 | 0.7266 | **0.9346** | 0.7358 |
 
-### Visual Comparisons
+### Robustness check — second temporal hold-out
+
+Every model was re-trained on snapshots 2–6 and tested on snapshot 1:
+
+| Model | ROC-AUC (test: snapshot 0) | ROC-AUC (test: snapshot 1) | Mean |
+|:---|:---:|:---:|:---:|
+| LightGBM | 0.8814 | 0.9086 | **0.8950** |
+| Tuned LightGBM | 0.8808 | 0.9080 | 0.8944 |
+| Tuned XGBoost | 0.8798 | 0.9076 | 0.8937 |
+| Tuned Random Forest | 0.8799 | 0.9059 | 0.8929 |
+| XGBoost | 0.8781 | 0.9054 | 0.8918 |
+| Random Forest | 0.8800 | 0.9020 | 0.8910 |
+| Decision Tree | 0.8745 | 0.8995 | 0.8870 |
+| Logistic Regression | 0.7879 | 0.8174 | 0.8027 |
+
+### Is the difference real? — Paired bootstrap 95% confidence intervals
+
+The test set was resampled 1,000 times (the same resampled customers for every model). Differences are relative to the deployed LightGBM model; a difference is significant when its 95% CI does not include 0.
+
+| Model | ROC-AUC [95% CI] | Difference vs LightGBM [95% CI] | Significant? |
+|:---|:---:|:---:|:---:|
+| **LightGBM** | **0.8814** [0.8771, 0.8857] | — | reference |
+| Tuned LightGBM | 0.8808 [0.8764, 0.8851] | −0.0007 [−0.0013, +0.0001] | no |
+| Random Forest | 0.8800 [0.8755, 0.8842] | −0.0015 [−0.0026, −0.0002] | yes |
+| Tuned Random Forest | 0.8799 [0.8755, 0.8844] | −0.0016 [−0.0026, −0.0005] | yes |
+| Tuned XGBoost | 0.8798 [0.8755, 0.8841] | −0.0016 [−0.0023, −0.0009] | yes |
+| XGBoost | 0.8781 [0.8737, 0.8825] | −0.0034 [−0.0044, −0.0023] | yes |
+| Decision Tree | 0.8745 [0.8700, 0.8790] | −0.0069 [−0.0087, −0.0052] | yes |
+| Logistic Regression | 0.7879 [0.7814, 0.7942] | −0.0937 [−0.0989, −0.0886] | yes |
+
+### Key findings
+* **Non-linear models are clearly needed:** every tree model beats Logistic Regression by **+0.08 to +0.09 ROC-AUC** on both hold-outs.
+* **LightGBM is the best model, by a small but real margin:** it ranks first on both hold-outs, and the paired bootstrap shows it is significantly better than every other model except Tuned LightGBM. The margins are small in practical terms (e.g. +0.0016 ROC-AUC over Tuned XGBoost): all six ensembles lie within 0.004 ROC-AUC on snapshot 0.
+* **Ensembles add a small but consistent gain over a single Decision Tree** (+0.003 to +0.009 ROC-AUC, depending on the model and hold-out).
+* **Hyperparameter tuning gave almost no gain** (between −0.0006 and +0.0039 ROC-AUC across both hold-outs). The default settings were already close to optimal for this feature set.
+* **Threshold behaviour differs:** at 0.50 the boosting models favour precision (about 0.90) and Random Forest favours recall (0.80). The dashboard's threshold slider moves any model along this trade-off.
+* **Deployed model: LightGBM (default settings).** XGBoost was the model planned in the proposal; the benchmark showed LightGBM performs slightly but significantly better, so it was adopted. Tuning did not improve LightGBM, so the default configuration is kept. LightGBM supports exact Tree SHAP natively, which the SHAP analysis and the rule engine use. The tuned models can still be inspected in the dashboard's Model Health tab.
+
+![ROC Curves](roc_curves.png)
 ![Model Comparison](model_comparison.png)
 ![Confusion Matrices Comparison](confusion_matrices_comparison.png)
-
-### 💡 Strategic Model Selection
-* **Tuned XGBoost (Champion for Overall Balance - F1: 83.49%):** Delivers the highest F1-score and caught the most churners (10,996) while keeping precision at 86.9%.
-* **Baseline XGBoost (Champion for Precision - 90.18%):** Best when retention budgets are strictly constrained and False Alarms (False Positives) must be minimized (only 1,070 false alarms).
-* **Random Forest (Champion for ROC-AUC - 0.8800):** Best discriminative probability ranking across threshold variations.
 
 ---
 
 ## 🔍 Explainable AI (SHAP) Insights
 
-Using **SHAP TreeExplainer**, we decomposed individual feature contributions across the entire customer base.
+SHAP TreeExplainer on the deployed LightGBM model (2,000-customer test sample):
 
 <p align="center">
   <img src="shap_bar_plot.png" width="48%" alt="SHAP Bar Plot" />
   <img src="shap_dot_plot.png" width="48%" alt="SHAP Dot Plot" />
 </p>
 
-### Key Behavioral Discoveries (Top Features from `shap_summary.csv`):
-1. **`session_count_month_lag0` (Recent 30-Day Activity - Mean \|SHAP\|: 0.856):** The single strongest predictor of customer churn. High sessions strongly protect against churn; a drop to zero sessions signals immediate abandonment.
-2. **`purchase_number_mean` (Lifetime Purchase Index - Mean \|SHAP\|: 0.643):** Reflects customer lifecycle maturity. Long-tenured repeat buyers who disengage present high churn hazard.
-3. **`session_count_month_ma3` (3-Month Moving Average Sessions - Mean \|SHAP\|: 0.372):** Sustained multi-month session engagement is a core pillar of customer loyalty.
-4. **`purchase_count_month_lag0` (Recent 30-Day Purchases - Mean \|SHAP\|: 0.243):** Immediate purchasing behavior heavily protects against churn risk.
+1. **`session_count_month_lag0` — visits in the last month (mean |SHAP| 0.784):** the strongest predictor. Zero visits last month pushes churn risk sharply up; any recent activity pulls it down.
+2. **`purchase_number_mean` — purchase history depth (0.708):** the effect is non-linear. Customers with very few purchases so far (new buyers) are the *least* likely to churn in the next period, while established customers carry higher baseline risk.
+3. **`session_count_month_ma3` — 3-month average visits (0.565):** customers with no visits across recent months are high risk.
+4. **`purchase_count_month_lag0` — orders in the last month (0.385):** any order last month strongly protects against churn.
+5. **`session_count_month_lag1` — visits in the previous month (0.280):** confirms a falling visit trend as a warning sign.
+
+**Overall:** recent **frequency** (visits and orders in the last 1–3 months) dominates. Monetary features have only small effects. The same top 5 drivers were found with Tuned XGBoost, so the explanation does not depend on the choice of boosting algorithm.
 
 ---
 
 ## 🖥️ Interactive Streamlit Dashboard
 
-The project includes an interactive web dashboard ([`app.py`](app.py)) with four core modules:
-1. **📊 Executive Overview:** Real-time portfolio KPI metrics (21,605 customers, churn rate, high-risk count), risk donut chart, probability distribution histogram, and live confusion matrix.
-2. **🎯 Retention Action List:** Rule-based decision engine (`retention_rules.py`) that couples SHAP risk drivers with marketing actions, segmented by urgency, customer tier, channel, and cost.
-3. **🔎 Customer Risk Profiler:** Individual customer lookup, animated churn probability gauge meter, local SHAP waterfall explanation, rule-based retention prescription, and an interactive **What-If simulation sandbox**.
-4. **🏥 Model Health & Diagnostics:** Model benchmark bar charts, multi-model confusion matrix heatmaps, and embedded SHAP global insights.
+[`app.py`](app.py) uses the deployed **LightGBM** model and has seven tabs:
+1. **📊 Overview:** KPI cards, risk donut, and churn risk by recent activity level.
+2. **💰 Profit Planner:** answer three questions in RM (offer cost, how many of 10 contacted churners stay, value of a kept customer). It replays the test month, recommends how many customers to contact and the most profitable threshold, explains the profit step by step, and applies the threshold to the whole dashboard with one click.
+3. **🎯 Action List:** the SHAP-guided rule engine ([`retention_rules.py`](retention_rules.py)) assigns every at-risk customer a segment, reason, action, channel and cost level. Filter, download as CSV, or click a row to preview the customer (they are then pre-selected in the Profiler). A heatmap shows what drives each segment or risk tier, and the IF-THEN knowledge base is listed.
+4. **🔎 Customer Profiler:** customer picker (or random pick), probability gauge, per-customer SHAP chart, recommended actions, and a what-if simulator ("recommended action works" scenario or custom visits/orders).
+5. **📤 Batch Scoring:** upload a CSV of customers (template provided) and download their churn risk, reasons and recommended actions.
+6. **🏥 Model Health:** live threshold explorer (any saved model: confusion matrix, metrics, probability histogram), the ranked 8-model table, confusion matrices, ROC curves, robustness check, bootstrap confidence intervals, and SHAP global insights.
+7. **❓ Help:** a plain-English guide and glossary for non-technical users.
 
-To run the dashboard locally:
 ```bash
 python -m streamlit run app.py
 ```
@@ -121,45 +164,42 @@ python -m streamlit run app.py
 ## 📂 Repository Structure
 
 ```text
-├── app.py                            # Streamlit interactive dashboard application
-├── retention_rules.py                # Rule-based retention decision engine (Prescriptive XAI)
-├── fyp_churn_pipeline.ipynb          # End-to-end Jupyter Notebook (Colab ready)
-├── model_results.csv                 # Exported model performance metrics
-├── shap_summary.csv                  # Exported SHAP feature ranking & correlation
-├── phase1_data_audit_plan.md         # Full Phase 1 Data Audit documentation
-├── phase3_4_evaluation_shap_report.md# Formal Phase 3 & 4 Academic Evaluation Report
-├── model_comparison.png              # Benchmark metrics chart (Precision, Recall, F1)
-├── confusion_matrices_comparison.png # Side-by-side Confusion Matrix comparison
-├── shap_bar_plot.png / .jpg          # Top 20 SHAP Global Feature Importance plot
-├── shap_dot_plot.png / .jpg          # SHAP Beeswarm summary distribution plot
-├── test_clean.csv                    # Clean untouched temporal test set (21,605 rows)
-├── xgboost_churn_model.json          # Lightweight serialized XGBoost model
-├── requirements.txt                  # Python dependency configuration
-├── .gitignore                        # Standard git ignore (excludes 260MB raw data)
-└── README.md                         # Project documentation and reproduction guide
+├── app.py                              # Streamlit dashboard
+├── retention_rules.py                  # SHAP-guided rule-based retention engine
+├── business_tools.py                   # profit planner, segment SHAP, batch scoring, bootstrap CIs
+├── fyp_churn_pipeline.ipynb            # End-to-end pipeline (audit → 8 models → SHAP)
+├── model_results.csv                   # 8-model metrics, ranked by ROC-AUC
+├── lightgbm_default_model.joblib       # deployed model (generated by the notebook, Step 16b)
+├── robustness_check.csv                # ROC-AUC on two temporal hold-outs
+├── bootstrap_ci.csv                    # ROC-AUC 95% confidence intervals (paired bootstrap)
+├── shap_summary.csv                    # SHAP feature ranking + effect direction
+├── roc_curves.png                      # ROC curves, all models
+├── model_comparison.png                # Precision / Recall / F1 / ROC-AUC chart
+├── confusion_matrices_comparison.png   # Confusion matrices, all models
+├── shap_bar_plot.png / shap_dot_plot.png
+├── phase1_data_audit_plan.md           # Phase 1 data audit
+├── phase3_4_evaluation_shap_report.md  # Phase 3–4 evaluation & SHAP report
+├── requirements.txt
+└── README.md
 ```
+Model files (`*.joblib`), `train_balanced.csv` and the raw 261 MB CSV are generated or kept locally.
 
 ---
 
-## 🚀 How to Run & Reproduce
+## 🚀 How to Run
 
-### Running in Google Colab
-1. Upload `fyp_churn_pipeline.ipynb` to [Google Colab](https://colab.research.google.com/).
-2. Mount your Google Drive or upload `rees46_customer_model.csv`.
-3. Set the file path in cell 2:
-   ```python
-   DATA_PATH = '/content/drive/MyDrive/FYP/rees46_customer_model.csv'
-   ```
-4. Run all cells sequentially (Runtime > Run All).
-
-### Dependencies
 ```bash
-pip install -r requirements.txt
+pip install -r requirements.txt seaborn ipykernel
 ```
+1. Put `rees46_customer_model.csv` in the project folder.
+2. Open `fyp_churn_pipeline.ipynb` and **Run All**. Tuning takes the longest; set `TUNE_ITER = 3` in Step 9 for a quick trial.
+3. Start the dashboard: `python -m streamlit run app.py`.
+
+> On Windows, keep `SEARCH_JOBS = 1` (Step 9). Running the search in parallel processes can exhaust memory (WinError 1450).
 
 ---
 
 ## 🎓 Academic Context
-* **Project Type:** Final Year Project (FYP) / Capstone Project
-* **Dataset:** REES46 Multi-Category eCommerce Behavior Dataset
-* **Core Focus:** Predictive Modeling, Class Imbalance Handling (SMOTE), Explainable Artificial Intelligence (XAI), and Interactive Decision Support Systems.
+* **Project Type:** Final Year Project (FYP), supervised by Dr. Azlin
+* **Dataset:** REES46 eCommerce customer model (Kaggle)
+* **Core Focus:** temporal validation, class imbalance (SMOTE), model benchmarking, Explainable AI (SHAP), and a rule-based decision support dashboard.

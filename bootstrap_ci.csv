@@ -1,0 +1,9 @@
+Model,ROC-AUC,95% CI low,95% CI high,Diff vs LightGBM,Diff CI low,Diff CI high,% resamples better than LightGBM,Significant?
+LightGBM,0.8814,0.8771,0.8857,0.0,0.0,0.0,0.0,reference
+Tuned LightGBM,0.8808,0.8764,0.8851,-0.0007,-0.0013,0.0001,3.4,no
+Random Forest,0.88,0.8755,0.8842,-0.0015,-0.0026,-0.0002,1.2,yes
+Tuned Random Forest,0.8799,0.8755,0.8844,-0.0016,-0.0026,-0.0005,0.1,yes
+Tuned XGBoost,0.8798,0.8755,0.8841,-0.0016,-0.0023,-0.0009,0.0,yes
+XGBoost,0.8781,0.8737,0.8825,-0.0034,-0.0044,-0.0023,0.0,yes
+Decision Tree,0.8745,0.87,0.879,-0.0069,-0.0087,-0.0052,0.0,yes
+Logistic Regression,0.7879,0.7814,0.7942,-0.0937,-0.0989,-0.0886,0.0,yes

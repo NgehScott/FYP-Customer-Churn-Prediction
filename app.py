@@ -10,6 +10,7 @@ import pandas as pd
 import numpy as np
 import plotly.graph_objects as go
 import retention_rules as rr  # rule-based retention recommender (Objective 3)
+import business_tools as bt   # profit planner, segment SHAP, batch scoring, bootstrap CIs
 import plotly.express as px
 from plotly.subplots import make_subplots
 import joblib
@@ -223,6 +224,13 @@ html, body, [class*="css"], p, label, span { color: var(--text-primary) !importa
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MODEL_PATH = os.path.join(BASE_DIR, "xgboost_churn_model.joblib")
 RF_MODEL_PATH = os.path.join(BASE_DIR, "rf_model.joblib")
+LGBM_MODEL_PATH = os.path.join(BASE_DIR, "lightgbm_model.joblib")
+DEPLOYED_PATH = os.path.join(BASE_DIR, "lightgbm_default_model.joblib")   # deployed model
+DEPLOYED_NAME = "LightGBM"
+USD_TO_MYR = 4.08   # default conversion for the dataset's money values (editable in the Profit Planner)
+ROBUSTNESS_CSV = os.path.join(BASE_DIR, "robustness_check.csv")   # written by the notebook
+BOOTSTRAP_CSV = os.path.join(BASE_DIR, "bootstrap_ci.csv")         # written by the notebook
+IMPUTER_PATH = os.path.join(BASE_DIR, "median_imputer.joblib")
 TEST_CSV = os.path.join(BASE_DIR, "test_clean.csv")
 TRAIN_CSV = os.path.join(BASE_DIR, "train_balanced.csv")
 RESULTS_CSV = os.path.join(BASE_DIR, "model_results.csv")    # written by the notebook
@@ -365,10 +373,20 @@ def load_shap_summary():
 @st.cache_resource(show_spinner=False)
 def load_models():
     models = {}
+    if os.path.exists(DEPLOYED_PATH):
+        try:
+            models[DEPLOYED_NAME] = joblib.load(DEPLOYED_PATH)   # first = deployed
+        except Exception:   # lightgbm not installed
+            pass
     if os.path.exists(MODEL_PATH):
         models["Tuned XGBoost"] = joblib.load(MODEL_PATH)
     if os.path.exists(RF_MODEL_PATH):
-        models["Random Forest"] = joblib.load(RF_MODEL_PATH)
+        models["Tuned Random Forest"] = joblib.load(RF_MODEL_PATH)
+    if os.path.exists(LGBM_MODEL_PATH):
+        try:
+            models["Tuned LightGBM"] = joblib.load(LGBM_MODEL_PATH)
+        except Exception:   # lightgbm not installed
+            pass
     return models
 
 @st.cache_data(show_spinner=False)
@@ -378,35 +396,50 @@ def score_customers(_model, model_name: str) -> np.ndarray:
     X = df[[c for c in df.columns if c != "target_churn"]]
     return _model.predict_proba(X)[:, 1]
 
-@st.cache_data(show_spinner=False)
-def shap_matrix(_xgb_model) -> pd.DataFrame | None:
-    """
-    Exact Tree SHAP values for EVERY customer using XGBoost's native engine
-    (pred_contribs). Used by the rule engine to check which behaviours are
-    actually pushing each customer towards churn.
-    """
-    if _xgb_model is None or not hasattr(_xgb_model, "get_booster"):
+def tree_contribs(model, X: pd.DataFrame) -> np.ndarray | None:
+    """Exact Tree SHAP values (log-odds) from the model's own engine, bias column removed."""
+    if model is None:
         return None
-    import xgboost as xgb
-    df = load_test_data()
-    feature_cols = [c for c in df.columns if c != "target_churn"]
-    dmat = xgb.DMatrix(df[feature_cols], feature_names=feature_cols)
-    contribs = _xgb_model.get_booster().predict(dmat, pred_contribs=True)
-    return pd.DataFrame(contribs[:, :-1], columns=feature_cols, index=df.index)
+    if type(model).__name__ == "LGBMClassifier":
+        return np.asarray(model.predict(X, pred_contrib=True))[:, :-1]
+    if hasattr(model, "get_booster"):
+        import xgboost as xgb
+        dmat = xgb.DMatrix(X, feature_names=list(X.columns))
+        return model.get_booster().predict(dmat, pred_contribs=True)[:, :-1]
+    return None
+
 
 @st.cache_data(show_spinner=False)
-def build_action_list(_model, model_name: str, threshold: float, _xgb_model) -> pd.DataFrame:
+def shap_matrix(_explain_model) -> pd.DataFrame | None:
+    """
+    Exact Tree SHAP values for EVERY customer from the deployed model's native
+    engine (LightGBM pred_contrib / XGBoost pred_contribs). Used by the rule
+    engine to check which behaviours are actually pushing each customer towards churn.
+    """
+    df = load_test_data()
+    feature_cols = [c for c in df.columns if c != "target_churn"]
+    contribs = tree_contribs(_explain_model, df[feature_cols])
+    if contribs is None:
+        return None
+    return pd.DataFrame(contribs, columns=feature_cols, index=df.index)
+
+@st.cache_data(show_spinner=False)
+def build_action_list(_model, model_name: str, threshold: float, _explain_model) -> pd.DataFrame:
     df = load_test_data()
     X = df[[c for c in df.columns if c != "target_churn"]]
     probs = score_customers(_model, model_name)
     ctx = rr.build_context(X)
-    return rr.recommend_all(X, probs, threshold, shap_matrix(_xgb_model), ctx)
+    return rr.recommend_all(X, probs, threshold, shap_matrix(_explain_model), ctx)
 
 def compute_shap_row(model, X_row, feature_cols):
     """
     Computes exact Tree SHAP values directly via XGBoost's native engine
     without requiring the external shap package (avoiding Windows Application Control blocks).
     """
+    if type(model).__name__ == "LGBMClassifier":
+        # LightGBM's native Tree SHAP (pred_contrib) — last column is the base value
+        contribs = model.predict(pd.DataFrame(X_row, columns=feature_cols), pred_contrib=True)[0]
+        return contribs[:-1], float(contribs[-1])
     if hasattr(model, "get_booster"):
         import xgboost as xgb
         booster = model.get_booster()
@@ -439,15 +472,20 @@ def render_sidebar(models: dict) -> tuple[object, str, float]:
         """, unsafe_allow_html=True)
 
         st.markdown("---")
-        st.markdown("### ⚙️ Model Settings")
+        st.markdown("### ⚙️ Settings")
 
-        model_names = list(models.keys()) if models else ["No model found"]
-        selected_name = st.selectbox("Active Model", model_names)
-        active_model = models.get(selected_name) if models else None
+        # The deployed model drives every tab; other models can be explored
+        # in the Model Health tab (Live Threshold Explorer).
+        selected_name = next(iter(models))   # load_models() puts the deployed model first
+        active_model = models[selected_name]
+        st.markdown(f'<div style="font-size:12px;color:#94a3b8;margin-bottom:8px;">'
+                    f'Deployed model: <b style="color:#f1f5f9;">{selected_name}</b></div>',
+                    unsafe_allow_html=True)
 
+        st.session_state.setdefault("threshold", 0.50)
         threshold = st.slider(
             "Decision Threshold",
-            min_value=0.20, max_value=0.80, value=0.50, step=0.01,
+            min_value=0.05, max_value=0.95, step=0.01, key="threshold",
             help="Lower → catch more churners (higher Recall). Higher → fewer false alarms (higher Precision).",
         )
 
@@ -458,15 +496,6 @@ def render_sidebar(models: dict) -> tuple[object, str, float]:
             st.markdown('<span style="color:#10b981;font-size:12px;">✅ Prioritising Precision — fewer false alerts</span>', unsafe_allow_html=True)
         else:
             st.markdown('<span style="color:#3b82f6;font-size:12px;">⚖️ Balanced Precision / Recall</span>', unsafe_allow_html=True)
-
-        st.markdown("---")
-        st.markdown("### 📊 Model Benchmarks")
-        results = load_results()
-        if results is not None:
-            cols = [c for c in ["Precision", "Recall", "F1-Score", "ROC-AUC"] if c in results.columns]
-            st.dataframe(results[cols].round(3), use_container_width=True)
-        else:
-            st.caption("Run the notebook to generate model_results.csv")
 
         st.markdown("---")
         st.caption("REES46 Dataset · 21,605 customers · 112,610 monthly snapshots · "
@@ -482,8 +511,6 @@ def tab_overview(df: pd.DataFrame, model, threshold: float, model_name: str):
     # Score the full test set
     feature_cols = [c for c in df.columns if c != "target_churn"]
     X = df[feature_cols].copy()
-    y_true = df["target_churn"].values if "target_churn" in df.columns else None
-
     with st.spinner(f"Scoring {len(df):,} customers…"):
         probs = model.predict_proba(X)[:, 1]
         preds = (probs >= threshold).astype(int)
@@ -521,7 +548,7 @@ def tab_overview(df: pd.DataFrame, model, threshold: float, model_name: str):
     st.markdown("<br>", unsafe_allow_html=True)
 
     # ── Charts row ──
-    col_left, col_mid, col_right = st.columns([1.1, 1.3, 1.6])
+    col_left, col_right = st.columns([1, 1.6])
 
     with col_left:
         st.markdown('<div class="section-header">Risk Distribution</div>', unsafe_allow_html=True)
@@ -544,83 +571,44 @@ def tab_overview(df: pd.DataFrame, model, threshold: float, model_name: str):
                                         font=dict(size=11)))
         st.plotly_chart(donut, use_container_width=True, key="ov_donut")
 
-    with col_mid:
-        st.markdown('<div class="section-header">Probability Histogram</div>', unsafe_allow_html=True)
-        hist_fig = go.Figure()
-        hist_fig.add_trace(go.Histogram(
-            x=probs[preds == 0], name="Retained",
-            marker_color="rgba(16,185,129,0.6)", xbins=dict(size=0.025),
-        ))
-        hist_fig.add_trace(go.Histogram(
-            x=probs[preds == 1], name="Churned",
-            marker_color="rgba(239,68,68,0.6)", xbins=dict(size=0.025),
-        ))
-        hist_fig.add_vline(x=threshold, line_color="#f59e0b", line_width=1.5,
-                           annotation_text=f"Threshold {threshold:.2f}",
-                           annotation_font_color="#f59e0b", annotation_font_size=11)
-        hist_fig.update_layout(
-            **PLOTLY_LAYOUT, barmode="overlay", height=280,
-            xaxis_title="Churn Probability",
-            yaxis_title="Customers",
-            legend=dict(orientation="h", y=-0.25, font=dict(size=11)),
-        )
-        st.plotly_chart(hist_fig, use_container_width=True, key="ov_hist")
-
-    with col_right:
-        st.markdown('<div class="section-header">Actual vs Predicted Churn</div>', unsafe_allow_html=True)
-        if y_true is not None:
-            # Confusion matrix bar
-            from sklearn.metrics import confusion_matrix
-            tn, fp, fn, tp = confusion_matrix(y_true, preds).ravel()
-            cm_fig = confusion_matrix_fig(tn, fp, fn, tp, model_name)
-            st.plotly_chart(cm_fig, use_container_width=True, key="ov_cm")
-
-            prec = round(tp / (tp + fp) * 100, 1) if (tp + fp) else 0
-            rec  = round(tp / (tp + fn) * 100, 1) if (tp + fn) else 0
-            f1   = round(2*prec*rec / (prec+rec), 1) if (prec+rec) else 0
-            m1, m2, m3 = st.columns(3)
-            m1.metric("Precision", f"{prec}%")
-            m2.metric("Recall",    f"{rec}%")
-            m3.metric("F1-Score",  f"{f1}%")
-
     # ── Churn by activity segments ──
-    st.markdown('<div class="section-header">Churn Risk by Recent Activity Level</div>', unsafe_allow_html=True)
+    with col_right:
+        st.markdown('<div class="section-header">Churn Risk by Recent Activity Level</div>', unsafe_allow_html=True)
+        if "session_count_month_lag0" in df.columns:
+            df2 = df.copy()
+            df2["__prob"] = probs
+            df2["__activity"] = pd.cut(
+                df2["session_count_month_lag0"],
+                bins=[-1, 0, 2, 5, 10, 999],
+                labels=["0 sessions", "1-2 sessions", "3-5 sessions", "6-10 sessions", "10+ sessions"],
+            )
+            seg = df2.groupby("__activity", observed=True)["__prob"].mean().reset_index()
+            seg.columns = ["Activity Level", "Avg Churn Prob"]
+            seg["Avg Churn Prob %"] = (seg["Avg Churn Prob"] * 100).round(1)
 
-    if "session_count_month_lag0" in df.columns:
-        df2 = df.copy()
-        df2["__prob"] = probs
-        df2["__activity"] = pd.cut(
-            df2["session_count_month_lag0"],
-            bins=[-1, 0, 2, 5, 10, 999],
-            labels=["0 sessions", "1-2 sessions", "3-5 sessions", "6-10 sessions", "10+ sessions"],
-        )
-        seg = df2.groupby("__activity", observed=True)["__prob"].mean().reset_index()
-        seg.columns = ["Activity Level", "Avg Churn Prob"]
-        seg["Avg Churn Prob %"] = (seg["Avg Churn Prob"] * 100).round(1)
-
-        bar_fig = go.Figure(go.Bar(
-            x=seg["Activity Level"],
-            y=seg["Avg Churn Prob %"],
-            marker=dict(
-                color=seg["Avg Churn Prob %"],
-                colorscale=[[0, "#10b981"], [0.5, "#f59e0b"], [1, "#ef4444"]],
-                showscale=False,
-                line=dict(width=0),
-            ),
-            text=seg["Avg Churn Prob %"].apply(lambda v: f"{v}%"),
-            textposition="outside",
-            textfont=dict(size=12, color="#94a3b8"),
-        ))
-        bar_fig.update_layout(**PLOTLY_LAYOUT, height=280,
-                              xaxis_title="30-Day Session Count Segment",
-                              yaxis_title="Avg Churn Probability (%)")
-        st.plotly_chart(bar_fig, use_container_width=True, key="ov_activity")
+            bar_fig = go.Figure(go.Bar(
+                x=seg["Activity Level"],
+                y=seg["Avg Churn Prob %"],
+                marker=dict(
+                    color=seg["Avg Churn Prob %"],
+                    colorscale=[[0, "#10b981"], [0.5, "#f59e0b"], [1, "#ef4444"]],
+                    showscale=False,
+                    line=dict(width=0),
+                ),
+                text=seg["Avg Churn Prob %"].apply(lambda v: f"{v}%"),
+                textposition="outside",
+                textfont=dict(size=12, color="#94a3b8"),
+            ))
+            bar_fig.update_layout(**PLOTLY_LAYOUT, height=300,
+                                  xaxis_title="30-Day Session Count Segment",
+                                  yaxis_title="Avg Churn Probability (%)")
+            st.plotly_chart(bar_fig, use_container_width=True, key="ov_activity")
 
 
 # ─────────────────────────────────────────────────────────────────────────────
 # TAB 2 — Customer Risk Profiler
 # ─────────────────────────────────────────────────────────────────────────────
-def tab_profiler(df: pd.DataFrame, model, threshold: float, model_name: str, xgb_model=None):
+def tab_profiler(df: pd.DataFrame, model, threshold: float, model_name: str, explain_model=None):
     st.markdown('<div class="hero-header"><div class="hero-title">Customer Risk Profiler</div><div class="hero-subtitle">Individual churn diagnosis, SHAP explanation, recommended actions and what-if simulator</div></div>', unsafe_allow_html=True)
     st.markdown('<div class="fancy-divider"></div>', unsafe_allow_html=True)
 
@@ -628,22 +616,22 @@ def tab_profiler(df: pd.DataFrame, model, threshold: float, model_name: str, xgb
     has_target = "target_churn" in df.columns
 
     # ── Customer selection ──
+    # The dropdown and the Random button share one session-state key, so the
+    # dropdown keeps working after a random pick.
+    def _pick_random():
+        st.session_state["profiler_customer"] = int(np.random.choice(df.index))
+
     col_sel, col_rand = st.columns([3, 1])
     with col_sel:
         idx = st.selectbox(
             "Select Customer ID (row index)",
             options=df.index.tolist(),
             format_func=lambda i: f"Customer #{i:05d}",
+            key="profiler_customer",
         )
     with col_rand:
         st.markdown("<br>", unsafe_allow_html=True)
-        if st.button("🎲 Random Customer", use_container_width=True):
-            idx = int(np.random.choice(df.index))
-            st.session_state["selected_idx"] = idx
-            st.rerun()
-
-    if "selected_idx" in st.session_state:
-        idx = st.session_state["selected_idx"]
+        st.button("🎲 Random Customer", use_container_width=True, on_click=_pick_random)
 
     row = df.loc[idx, feature_cols]
     X_row = row.values.reshape(1, -1)
@@ -752,7 +740,7 @@ def tab_profiler(df: pd.DataFrame, model, threshold: float, model_name: str, xgb
     # ── Recommended retention actions (rule engine) ──
     st.markdown('<div class="fancy-divider"></div>', unsafe_allow_html=True)
     st.markdown('<div class="section-header">💡 Recommended Retention Actions</div>', unsafe_allow_html=True)
-    shap_all = shap_matrix(xgb_model)
+    shap_all = shap_matrix(explain_model)
     shap_cust = shap_all.loc[idx] if shap_all is not None else None
     ctx = rr.build_context(df[feature_cols])
     recs = rr.recommend_one(row, prob, threshold, shap_cust, ctx)
@@ -778,30 +766,50 @@ def tab_profiler(df: pd.DataFrame, model, threshold: float, model_name: str, xgb
               <div style="font-size:12px;color:#64748b;margin-top:4px;">Channel: {rec['channel']} · Cost: {rec['cost']}</div>
             </div>""", unsafe_allow_html=True)
 
-    # ── What-If Simulator ──
+    # ── What-If Simulator (simplified) ──
     st.markdown('<div class="fancy-divider"></div>', unsafe_allow_html=True)
-    st.markdown('<div class="section-header">🎮 What-If Intervention Simulator</div>', unsafe_allow_html=True)
-    st.markdown('<p style="color:#64748b;font-size:13px;">Simulate a marketing campaign by adjusting key features below. The churn risk will update in real time.</p>', unsafe_allow_html=True)
+    st.markdown('<div class="section-header">🎮 What-If Simulator</div>', unsafe_allow_html=True)
+    st.markdown('<p style="color:#64748b;font-size:13px;">See how the model\'s risk changes if the customer\'s '
+                'recent activity changes — for example, after the recommended action works.</p>',
+                unsafe_allow_html=True)
 
+    cur_visits = float(row["session_count_month_lag0"])
+    cur_orders = float(row["purchase_count_month_lag0"])
+
+    # Behaviour change each rule's action aims for
+    preset = None
+    top_rule = recs[0]["id"] if (prob >= threshold and recs) else None
+    if top_rule in ("R1", "R2", "R7"):
+        target = max(2.0, round(float(row["session_count_month_lag1"]) or float(row["session_count_month_ma3"])))
+        preset = (target, cur_orders, f"customer returns with {target:.0f} visit(s) last month")
+    elif top_rule in ("R3", "R4"):
+        preset = (cur_visits, max(1.0, cur_orders), "customer places 1 order")
+    elif top_rule == "R5":
+        target = max(cur_visits, round(float(row["session_count_month_ma3"])))
+        preset = (target, cur_orders, f"visits recover to the 3-month average ({target:.0f})")
+    elif top_rule == "R6":
+        target = max(cur_orders, round(float(row["purchase_count_month_ma3"])))
+        preset = (cur_visits, target, f"orders recover to the 3-month average ({target:.0f})")
+
+    options = (["Recommended action works"] if preset else []) + ["Custom"]
+    scenario = st.radio("Scenario", options, horizontal=True, key=f"sim_mode_{idx}")
+    if scenario == "Recommended action works":
+        new_visits, new_orders, desc = preset
+        st.caption(f"Simulating: **{recs[0]['name']}** → {desc}.")
+    else:
+        w1, w2 = st.columns(2)
+        new_visits = w1.number_input("Visits last month", min_value=0.0, value=cur_visits,
+                                     step=1.0, key=f"sim_visits_{idx}")
+        new_orders = w2.number_input("Orders last month", min_value=0.0, value=cur_orders,
+                                     step=1.0, key=f"sim_orders_{idx}")
+
+    # Apply the change and keep the 3-month averages consistent (approximation)
     sim_row = row.copy()
-    key_features = [
-        ("session_count_month_lag0", "30-Day Sessions", 0.0, 20.0),
-        ("purchase_count_month_lag0", "30-Day Purchases", 0.0, 10.0),
-        ("customer_value_month_lag0", "30-Day Revenue", 0.0, 500.0),
-        ("session_count_month_lag1", "60-Day Sessions (lag-1)", 0.0, 20.0),
-        ("purchase_recency_mean", "Purchase Recency (days)", 0.0, 365.0),
-    ]
-
-    sim_cols = st.columns(len(key_features))
-    for col, (feat, label, fmin, fmax) in zip(sim_cols, key_features):
-        if feat in sim_row.index:
-            curr_val = float(sim_row[feat])
-            new_val = col.number_input(
-                label, min_value=fmin, max_value=fmax,
-                value=round(max(fmin, min(fmax, curr_val)), 2),
-                step=0.5, key=f"sim_{feat}_{idx}",
-            )
-            sim_row[feat] = new_val
+    for feat, ma, new in [("session_count_month_lag0", "session_count_month_ma3", new_visits),
+                          ("purchase_count_month_lag0", "purchase_count_month_ma3", new_orders)]:
+        delta = new - float(row[feat])
+        sim_row[feat] = new
+        sim_row[ma] = max(0.0, float(row[ma]) + delta / 3)
 
     X_sim = sim_row.values.reshape(1, -1)
     sim_prob = float(model.predict_proba(X_sim)[0, 1])
@@ -834,22 +842,22 @@ def tab_profiler(df: pd.DataFrame, model, threshold: float, model_name: str, xgb
         </div>
         <div style="font-size:13px;color:#10b981;margin-top:8px;">{rescued_text}</div>
         </div>""", unsafe_allow_html=True)
+    st.caption("This shows how the model reacts to the change — not proof that a campaign will "
+               "produce it. The 3-month averages are adjusted approximately to stay consistent.")
 
 
 # ─────────────────────────────────────────────────────────────────────────────
 # TAB — Retention Action List (rule-based recommendations for all customers)
 # ─────────────────────────────────────────────────────────────────────────────
-def tab_actions(df: pd.DataFrame, model, threshold: float, model_name: str, xgb_model=None):
+def tab_actions(df: pd.DataFrame, model, threshold: float, model_name: str, explain_model=None):
     st.markdown('<div class="hero-header"><div class="hero-title">Retention Action List</div><div class="hero-subtitle">Who to contact, why, and what to offer — rule-based recommendations guided by SHAP</div></div>', unsafe_allow_html=True)
     st.markdown('<div class="fancy-divider"></div>', unsafe_allow_html=True)
 
     with st.spinner("Applying retention rules to all customers…"):
-        actions = build_action_list(model, model_name, threshold, xgb_model)
+        actions = build_action_list(model, model_name, threshold, explain_model)
 
-    if xgb_model is None:
-        st.info("Tuned XGBoost model not found — rules are applied without the SHAP check.")
-    elif model_name != "Tuned XGBoost":
-        st.caption(f"Churn probabilities from {model_name}; SHAP evidence for the rules from Tuned XGBoost.")
+    if shap_matrix(explain_model) is None:
+        st.info("SHAP values are not available for this model — rules are applied without the SHAP check.")
 
     at_risk = actions[actions["Rule"] != "-"]
     n_urgent = int(at_risk["Urgency"].str.startswith("Urgent").sum())
@@ -905,9 +913,10 @@ def tab_actions(df: pd.DataFrame, model, threshold: float, model_name: str, xgb_
     view = view[cols]
 
     st.caption(f"Showing {len(view):,} of {len(at_risk):,} at-risk customers, highest risk first. "
-               "Look up any Customer ID in the Customer Risk Profiler tab for the full explanation.")
-    st.dataframe(
+               "👆 Click a row to preview the customer; they are then pre-selected in the Customer Risk Profiler tab.")
+    event = st.dataframe(
         view, use_container_width=True, hide_index=True, height=420,
+        on_select="rerun", selection_mode="single-row", key="act_table",
         column_config={
             "Churn Probability": st.column_config.ProgressColumn(
                 "Churn Probability", format="%.2f", min_value=0.0, max_value=1.0),
@@ -915,11 +924,60 @@ def tab_actions(df: pd.DataFrame, model, threshold: float, model_name: str, xgb_
             "Recommended Action": st.column_config.TextColumn(width="large"),
         },
     )
+
+    # ── Selected row → preview + hand over to the Profiler ──
+    sel_rows = event.selection.rows if event is not None else []
+    if sel_rows:
+        cid = int(view.index[sel_rows[0]])
+        # Only push the choice to the Profiler when the selection changes, so the
+        # Profiler's own dropdown keeps working while the row stays selected.
+        if st.session_state.get("_act_last_sel") != cid:
+            st.session_state["_act_last_sel"] = cid
+            st.session_state["profiler_customer"] = cid
+        r = actions.loc[cid]
+        drivers = r.get("Top SHAP Risk Drivers", "-")
+        st.markdown(f"""
+        <div class="insight-box" style="margin-top:8px;">
+          <div class="insight-title">Customer #{cid:05d} · {r['Churn Probability']*100:.1f}% churn risk · {r['Urgency']}</div>
+          <div style="font-size:13px;color:#f1f5f9;margin:4px 0;">➡️ <b>{r['Recommended Action']}</b></div>
+          <div style="font-size:12px;color:#94a3b8;">Segment: {r['Segment']} · Why: {r['Reason']}</div>
+          <div style="font-size:12px;color:#94a3b8;">Top SHAP risk drivers: {drivers}</div>
+          <div style="font-size:12px;color:#64748b;margin-top:4px;">Channel: {r['Channel']} · Cost: {r['Cost Level']}
+          · Open the <b>🔎 Customer Risk Profiler</b> tab for the full explanation — this customer is already selected there.</div>
+        </div>""", unsafe_allow_html=True)
+    else:
+        st.session_state.pop("_act_last_sel", None)
     st.download_button(
         "⬇️ Download action list (CSV)", view.to_csv(index=False).encode("utf-8"),
         file_name=f"retention_action_list_threshold_{threshold:.2f}.csv",
         mime="text/csv", key="act_download",
     )
+
+    # ── What drives each segment / risk tier ──
+    shap_all = shap_matrix(explain_model)
+    if shap_all is not None:
+        st.markdown('<div class="section-header">🧭 What Drives Each Group?</div>', unsafe_allow_html=True)
+        group_by = st.radio("Group customers by", ["Retention segment", "Risk tier"],
+                            horizontal=True, key="act_group_by")
+        if group_by == "Retention segment":
+            groups = actions["Segment"]
+        else:
+            tier_map = {"Urgent": "High risk", "Planned": "Medium risk", "Monitor": "Low risk"}
+            groups = actions["Urgency"].str.split(" ").str[0].map(tier_map)
+        table = bt.segment_shap_table(shap_all, groups, top_n=8)
+        heat = table.drop(columns="Customers")
+        heat_fig = go.Figure(go.Heatmap(
+            z=heat.values, x=[rr.label(c) for c in heat.columns],
+            y=[f"{g} ({n:,})" for g, n in zip(heat.index, table["Customers"])],
+            colorscale=[[0, "#10b981"], [0.5, "#1e293b"], [1, "#ef4444"]], zmid=0,
+            text=np.round(heat.values, 2), texttemplate="%{text}",
+            hovertemplate="%{y}<br>%{x}<br>Average SHAP: %{z:.3f}<extra></extra>",
+            colorbar=dict(title="Avg SHAP"),
+        ))
+        heat_fig.update_layout(**PLOTLY_LAYOUT, height=90 + 45 * len(heat), xaxis=dict(tickangle=-25))
+        st.plotly_chart(heat_fig, use_container_width=True, key="act_heat")
+        st.caption("Each cell is the average SHAP value of that feature for the group's customers. "
+                   "Red = pushes the group towards churn; green = protects it. Numbers in brackets = customers in the group.")
 
     # ── Knowledge base ──
     with st.expander("📚 Rule knowledge base — how recommendations are made"):
@@ -942,11 +1000,288 @@ def tab_actions(df: pd.DataFrame, model, threshold: float, model_name: str, xgb_
 
 
 # ─────────────────────────────────────────────────────────────────────────────
+# TAB — Campaign Profit Planner (profit-based threshold choice)
+# ─────────────────────────────────────────────────────────────────────────────
+def tab_planner(df: pd.DataFrame, model, threshold: float, model_name: str):
+    st.markdown('<div class="hero-header"><div class="hero-title">Campaign Profit Planner</div><div class="hero-subtitle">How many customers should we contact to make the most money?</div></div>', unsafe_allow_html=True)
+    st.markdown('<div class="fancy-divider"></div>', unsafe_allow_html=True)
+
+    if "target_churn" not in df.columns:
+        st.info("The planner needs the known outcomes of the test month (target_churn).")
+        return
+
+    st.markdown('<p style="color:#94a3b8;font-size:14px;">Answer three questions about your retention offer. '
+                'The planner tries every possible cut-off and tells you how many customers to contact.</p>',
+                unsafe_allow_html=True)
+
+    # ── Three simple questions ──
+    q1, q2, q3 = st.columns(3)
+    cost = q1.number_input("1️⃣ How much does one offer cost? (RM)", min_value=0.0, value=10.0, step=1.0,
+                           help="Voucher, discount, SMS/email and staff time for one customer.")
+    stay_out_of_10 = q2.slider("2️⃣ Out of 10 churners you contact, how many will stay?", 0, 10, 2,
+                               help="Your expected success rate. 2 out of 10 = 20%.")
+    value_each = q3.number_input("3️⃣ How much is one kept customer worth? (RM)", min_value=0.0, value=100.0, step=10.0,
+                                 help="Profit you keep when a customer who was about to leave stays.")
+    success = stay_out_of_10 / 10
+
+    with st.expander("⚙️ Advanced options"):
+        use_own_value = st.checkbox("Use each customer's own value from the data instead of one fixed amount",
+                                    value=False, key="plan_own_value",
+                                    help="Uses each customer's 3-month average customer value (customer_value_month_ma3).")
+        rate = st.number_input("Conversion rate: 1 dataset money unit = ? RM", min_value=0.0,
+                               value=USD_TO_MYR, step=0.01, key="plan_rate",
+                               help="The dataset's money values are assumed to be in US dollars. "
+                                    "Update this to the current USD → MYR rate, or set 1.0 to keep the dataset's own units.")
+        st.caption("Only used when each customer's own value is selected.")
+    values = (df["customer_value_month_ma3"].clip(lower=0).values * rate if use_own_value
+              else np.full(len(df), value_each))
+
+    probs = score_customers(model, model_name)
+    y_true = df["target_churn"].values
+    curve = bt.profit_curve(probs, y_true, values, cost, success)
+    best = curve.loc[curve["Net Profit"].idxmax()]
+    current = bt.profit_at(probs, y_true, values, cost, success, threshold)
+
+    # ── The answer ──
+    best_t = float(best["Threshold"])
+    if best["Net Profit"] <= 0:
+        st.markdown(f"""<div class="insight-box" style="border-color:#ef4444;">
+          <div class="insight-title" style="color:#ef4444 !important;">❌ Not worth running</div>
+          <div style="font-size:15px;color:#f1f5f9;">With these numbers, every option loses money — the offer costs more than
+          the customers it is expected to keep. Make the offer cheaper, or increase its success rate.</div>
+        </div>""", unsafe_allow_html=True)
+        return
+
+    gain_vs_now = best["Net Profit"] - current["Net Profit"]
+    compare = ("This is the threshold you are already using." if abs(best_t - threshold) < 0.005 else
+               f"That is <b>RM {gain_vs_now:,.0f} more</b> than your current threshold ({threshold:.2f}).")
+    st.markdown(f"""<div class="prescription-box">
+      <div class="prescription-title">✅ Recommendation</div>
+      <div style="font-size:16px;color:#f1f5f9;line-height:1.6;">
+        Contact the <b>{int(best['Customers Contacted']):,} customers</b> whose churn risk is above
+        <b>{best_t*100:.0f}%</b>.<br>Expected profit: <b>RM {best['Net Profit']:,.0f}</b>. {compare}
+      </div>
+    </div>""", unsafe_allow_html=True)
+
+    def _apply():
+        st.session_state["threshold"] = best_t
+    st.button(f"Use {best_t:.2f} as the threshold everywhere", on_click=_apply,
+              disabled=abs(best_t - threshold) < 0.005, key="plan_apply")
+
+    # ── Simple breakdown ──
+    st.markdown('<div class="section-header">How the profit is worked out</div>', unsafe_allow_html=True)
+    wasted = int(best["Customers Contacted"] - best["Churners Reached"])
+    breakdown = pd.DataFrame({
+        "Step": ["Customers contacted",
+                 "…of whom would really have left",
+                 "Money spent on offers",
+                 "Customers kept by the offer",
+                 "Money kept",
+                 "Profit"],
+        "Number": [f"{int(best['Customers Contacted']):,}",
+                   f"{int(best['Churners Reached']):,}  (the other {wasted:,} would have stayed anyway)",
+                   f"− RM {best['Campaign Cost']:,.0f}  ({int(best['Customers Contacted']):,} × RM {cost:,.2f})",
+                   f"{best['Expected Customers Saved']:,.0f}  ({stay_out_of_10} out of every 10 who would have left)",
+                   f"+ RM {best['Retained Value']:,.0f}",
+                   f"= RM {best['Net Profit']:,.0f}"],
+    })
+    st.dataframe(breakdown, hide_index=True, use_container_width=True)
+
+    # ── Profit curve ──
+    st.markdown('<div class="section-header">Profit at every threshold</div>', unsafe_allow_html=True)
+    pf = go.Figure()
+    pf.add_trace(go.Scatter(x=curve["Threshold"], y=curve["Net Profit"], mode="lines",
+                            line=dict(color="#3b82f6", width=3),
+                            hovertemplate="Contact if risk ≥ %{x:.2f}<br>Profit RM %{y:,.0f}<extra></extra>"))
+    pf.add_hline(y=0, line_color="#64748b", line_width=1)
+    pf.add_vline(x=best_t, line_color="#10b981", line_dash="dash",
+                 annotation_text=f"Best {best_t:.2f}", annotation_font_color="#10b981")
+    pf.add_vline(x=threshold, line_color="#f59e0b", line_dash="dot",
+                 annotation_text=f"Current {threshold:.2f}", annotation_font_color="#f59e0b",
+                 annotation_position="bottom right")
+    pf.update_layout(**PLOTLY_LAYOUT, height=320, showlegend=False,
+                     xaxis_title="Threshold (left = contact more customers, right = contact fewer)",
+                     yaxis_title="Profit (RM)")
+    st.plotly_chart(pf, use_container_width=True, key="plan_curve")
+    st.caption("Too far left: offers are wasted on customers who would have stayed. Too far right: churners are "
+               "missed. The best point is in between. Figures replay the test month, where the real outcomes are "
+               "known; they are estimates, not guarantees.")
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# TAB — Batch Scoring (upload new customers)
+# ─────────────────────────────────────────────────────────────────────────────
+@st.cache_resource(show_spinner=False)
+def load_imputer():
+    if os.path.exists(IMPUTER_PATH):
+        try:
+            return joblib.load(IMPUTER_PATH)
+        except Exception:
+            return None
+    return None
+
+
+def tab_batch(df: pd.DataFrame, model, threshold: float, explain_model=None):
+    st.markdown('<div class="hero-header"><div class="hero-title">Batch Scoring</div><div class="hero-subtitle">Upload a customer file and get churn risk, reasons and recommended actions</div></div>', unsafe_allow_html=True)
+    st.markdown('<div class="fancy-divider"></div>', unsafe_allow_html=True)
+
+    feature_cols = [c for c in df.columns if c != "target_churn"]
+    st.markdown(f'<p style="color:#94a3b8;font-size:13px;">The file must be a CSV with the model\'s '
+                f'<b>{len(feature_cols)} feature columns</b> (extra columns are ignored). Add a '
+                f'<code>customer_id</code> column to keep your own IDs. Blank values are filled with the '
+                f'training medians.</p>', unsafe_allow_html=True)
+
+    template = df[feature_cols].head(20).copy()
+    template.insert(0, "customer_id", [f"DEMO-{i:03d}" for i in range(1, len(template) + 1)])
+    st.download_button("⬇️ Download template / demo file (20 customers)",
+                       template.to_csv(index=False).encode("utf-8"),
+                       file_name="churn_scoring_template.csv", mime="text/csv", key="batch_template")
+
+    up = st.file_uploader("Upload customer CSV", type=["csv"], key="batch_upload")
+    if up is None:
+        return
+    try:
+        raw = pd.read_csv(up)
+    except Exception as e:
+        st.error(f"Could not read the file as CSV: {e}")
+        return
+
+    X, ids, missing, n_bad = bt.validate_upload(raw, feature_cols)
+    if missing:
+        st.error(f"The file is missing {len(missing)} required column(s): " + ", ".join(missing[:15])
+                 + (" …" if len(missing) > 15 else ""))
+        return
+    if len(X) == 0:
+        st.warning("The file has no rows.")
+        return
+    if n_bad:
+        st.warning(f"{n_bad:,} cell(s) were not numbers and were treated as blank.")
+    n_blank = int(X.isna().sum().sum())
+    X = bt.impute(X, load_imputer(), df[feature_cols].median())
+    if n_blank:
+        st.caption(f"{n_blank:,} blank value(s) filled with training medians.")
+
+    probs = model.predict_proba(X)[:, 1]
+    contribs = tree_contribs(explain_model, X)
+    shap_up = (pd.DataFrame(contribs, columns=feature_cols, index=X.index)
+               if contribs is not None else None)
+    ctx = rr.build_context(df[feature_cols])          # cut-offs from the reference customer base
+    res = rr.recommend_all(X, probs, threshold, shap_up, ctx)
+    res.insert(0, "Customer", ids.values)
+
+    at_risk = int((probs >= threshold).sum())
+    urgent = int(res["Urgency"].str.startswith("Urgent").sum())
+    b1, b2, b3 = st.columns(3)
+    for col, lbl, val, css in [(b1, "Customers Scored", f"{len(res):,}", "kpi-blue"),
+                               (b2, "Predicted to Churn", f"{at_risk:,}", "kpi-red"),
+                               (b3, "Urgent (48 hours)", f"{urgent:,}", "kpi-amber")]:
+        col.markdown(f"""<div class="kpi-card"><div class="kpi-label">{lbl}</div>
+        <div class="kpi-value {css}">{val}</div></div>""", unsafe_allow_html=True)
+
+    out = res.sort_values("Churn Probability", ascending=False)
+    st.dataframe(out, use_container_width=True, hide_index=True, height=420, column_config={
+        "Churn Probability": st.column_config.ProgressColumn(
+            "Churn Probability", format="%.2f", min_value=0.0, max_value=1.0),
+        "Reason": st.column_config.TextColumn(width="large"),
+        "Recommended Action": st.column_config.TextColumn(width="large"),
+    })
+    st.download_button("⬇️ Download scored customers (CSV)", out.to_csv(index=False).encode("utf-8"),
+                       file_name=f"scored_customers_threshold_{threshold:.2f}.csv",
+                       mime="text/csv", key="batch_download")
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# TAB — Help (plain-English guide for non-technical users)
+# ─────────────────────────────────────────────────────────────────────────────
+def tab_help():
+    st.markdown('<div class="hero-header"><div class="hero-title">How to Use This Dashboard</div><div class="hero-subtitle">A plain-English guide for marketing and business users</div></div>', unsafe_allow_html=True)
+    st.markdown('<div class="fancy-divider"></div>', unsafe_allow_html=True)
+    st.markdown("""
+### What this system does
+It looks at each customer's recent behaviour (visits, orders, spending) and estimates the **chance that they will
+stop buying next month** ("churn"). It then explains **why**, and suggests **what to do** to keep them.
+
+### Suggested workflow
+1. **📊 Executive Overview** — how many customers are at risk right now.
+2. **💰 Profit Planner** — answer three questions about your offer (cost, how many churners it keeps, value of a
+   kept customer). It tells you how many customers to contact; click **Use … as the threshold everywhere** to apply it.
+3. **🎯 Retention Action List** — the list of customers to contact, with the reason and the recommended action.
+   Filter it and download it as a CSV for your campaign tool. Click a row to preview a customer.
+4. **🔎 Customer Risk Profiler** — the full explanation for one customer.
+5. **📤 Batch Scoring** — upload a new customer file to score it the same way.
+
+### Key terms
+| Term | Meaning |
+|---|---|
+| **Churn probability** | The model's estimate (0–100%) that the customer will make no purchase next month. |
+| **Decision threshold** | The cut-off above which a customer is treated as "at risk". Lower = contact more customers and catch more churners, but more wasted offers. Higher = fewer, more certain contacts. |
+| **Risk tier** | High (≥ 70% or above the threshold if higher) → act within 48 hours. Medium (above threshold) → next weekly campaign. Low → no action. |
+| **SHAP value** | How much one piece of behaviour pushed this customer's risk up (red) or down (green). |
+| **Retention rule** | An IF-THEN rule written by a human, e.g. *IF no visits last month AND visited before THEN send a re-engagement email*. A rule only fires when SHAP confirms that this behaviour is really raising the customer's risk. |
+| **Precision** | Of the customers flagged as at risk, the share who really churned. |
+| **Recall** | Of the customers who really churned, the share the model flagged. |
+| **ROC-AUC** | Overall ranking quality, from 0.5 (guessing) to 1.0 (perfect). This model scores about 0.88. |
+
+### What the model learned
+* **Recent visits matter most.** No visits in the last month is the strongest warning sign.
+* **Recent orders protect.** Any order last month strongly lowers the risk.
+* **New buyers rarely churn straight away**; established customers carry more risk when their activity drops.
+* Spending amounts matter much less than visit and order frequency.
+
+### Limitations
+* The model learns from past behaviour; it cannot see outside events (a competitor's sale, delivery problems).
+* The what-if simulator and the profit planner show how the model reacts to assumptions — not guaranteed results.
+* The model was tested on one platform's data (REES46); it should be re-trained before use on another shop.
+""")
+
+
+# ─────────────────────────────────────────────────────────────────────────────
 # TAB 3 — Model Health & Benchmarks
 # ─────────────────────────────────────────────────────────────────────────────
-def tab_model_health():
-    st.markdown('<div class="hero-header"><div class="hero-title">Model Health & Diagnostics</div><div class="hero-subtitle">Benchmarking results, confusion matrices, and SHAP global insights</div></div>', unsafe_allow_html=True)
+def tab_model_health(df: pd.DataFrame, models: dict, threshold: float):
+    st.markdown('<div class="hero-header"><div class="hero-title">Model Health & Diagnostics</div><div class="hero-subtitle">Live threshold explorer, benchmarking results, confusion matrices and SHAP global insights</div></div>', unsafe_allow_html=True)
     st.markdown('<div class="fancy-divider"></div>', unsafe_allow_html=True)
+
+    # ── Live threshold explorer (uses the real churn labels — evaluation only) ──
+    st.markdown('<div class="section-header">🔬 Live Threshold Explorer — Actual vs Predicted</div>', unsafe_allow_html=True)
+    st.caption("Uses the known outcomes of the test month, so it is an evaluation view. "
+               "Change the Decision Threshold in the sidebar to see the precision / recall trade-off.")
+    names = list(models.keys())
+    exp_name = st.selectbox("Model to inspect", names,
+                            index=0,
+                            key="mh_model")
+    if "target_churn" in df.columns:
+        from sklearn.metrics import confusion_matrix as _cm, roc_auc_score as _auc
+        y_true = df["target_churn"].values
+        probs = score_customers(models[exp_name], exp_name)
+        preds = (probs >= threshold).astype(int)
+        tn, fp, fn, tp = _cm(y_true, preds).ravel()
+        prec = tp / (tp + fp) if (tp + fp) else 0
+        rec = tp / (tp + fn) if (tp + fn) else 0
+        f1 = 2 * prec * rec / (prec + rec) if (prec + rec) else 0
+
+        e1, e2 = st.columns([1, 1.3])
+        with e1:
+            st.plotly_chart(confusion_matrix_fig(tn, fp, fn, tp, f"{exp_name} @ {threshold:.2f}"),
+                            use_container_width=True, key="mh_live_cm")
+            m1, m2, m3, m4 = st.columns(4)
+            m1.metric("Precision", f"{prec*100:.1f}%")
+            m2.metric("Recall", f"{rec*100:.1f}%")
+            m3.metric("F1", f"{f1*100:.1f}%")
+            m4.metric("ROC-AUC", f"{_auc(y_true, probs):.3f}")
+        with e2:
+            hist_fig = go.Figure()
+            hist_fig.add_trace(go.Histogram(x=probs[y_true == 0], name="Actually retained",
+                                            marker_color="rgba(16,185,129,0.6)", xbins=dict(size=0.025)))
+            hist_fig.add_trace(go.Histogram(x=probs[y_true == 1], name="Actually churned",
+                                            marker_color="rgba(239,68,68,0.6)", xbins=dict(size=0.025)))
+            hist_fig.add_vline(x=threshold, line_color="#f59e0b", line_width=1.5,
+                               annotation_text=f"Threshold {threshold:.2f}",
+                               annotation_font_color="#f59e0b", annotation_font_size=11)
+            hist_fig.update_layout(**PLOTLY_LAYOUT, barmode="overlay", height=340,
+                                   xaxis_title="Predicted churn probability", yaxis_title="Customers",
+                                   legend=dict(orientation="h", y=-0.2, font=dict(size=11)))
+            st.plotly_chart(hist_fig, use_container_width=True, key="mh_live_hist")
 
     # ── Benchmark table ──
     st.markdown('<div class="section-header">Model Performance Comparison (Test Set)</div>', unsafe_allow_html=True)
@@ -954,7 +1289,14 @@ def tab_model_health():
     if results is None:
         st.warning("model_results.csv not found — run the notebook (Step 13) to generate it.")
         return
+    results = results.sort_values("ROC-AUC", ascending=False)
     bdf = results.reset_index().rename(columns={results.index.name or "index": "Model"})
+    table_cols = [c for c in ["Rank", "Model", "Group", "ROC-AUC", "F1-Score", "Precision",
+                              "Recall", "Accuracy"] if c in bdf.columns]
+    st.dataframe(bdf[table_cols], use_container_width=True, hide_index=True)
+    st.caption("Ranked by ROC-AUC, which does not depend on the decision threshold. "
+               "Precision, Recall, F1 and Accuracy are at threshold 0.50. "
+               "The test set is ~63% churn, so predicting 'churn' for everyone already gives ~63% accuracy.")
 
     metric_colors = [("Precision", "#3b82f6"), ("Recall", "#10b981"),
                      ("F1-Score", "#a78bfa"), ("ROC-AUC", "#f59e0b")]
@@ -971,16 +1313,54 @@ def tab_model_health():
     fig_bm.update_layout(
         **PLOTLY_LAYOUT, barmode="group", height=340,
         yaxis=dict(range=[y_min, 1.0], gridcolor="rgba(255,255,255,0.05)"),
+        xaxis=dict(tickangle=-20),
         legend=dict(orientation="h", y=-0.2, font=dict(size=12)),
     )
     st.plotly_chart(fig_bm, use_container_width=True, key="mh_bench")
 
     # ── Confusion matrices ──
     st.markdown('<div class="section-header">Confusion Matrices</div>', unsafe_allow_html=True)
-    mc1, mc2, mc3 = st.columns(3)
-    for i, (col, (_, r)) in enumerate(zip([mc1, mc2, mc3], bdf.iterrows())):
-        col.plotly_chart(confusion_matrix_fig(int(r["TN"]), int(r["FP"]), int(r["FN"]), int(r["TP"]), r["Model"]),
-                         use_container_width=True, key=f"mh_cm_{i}")
+    per_row = 4
+    for start in range(0, len(bdf), per_row):
+        row_cols = st.columns(per_row)
+        for j, (_, r) in enumerate(bdf.iloc[start:start + per_row].iterrows()):
+            row_cols[j].plotly_chart(
+                confusion_matrix_fig(int(r["TN"]), int(r["FP"]), int(r["FN"]), int(r["TP"]), r["Model"]),
+                use_container_width=True, key=f"mh_cm_{start + j}")
+
+    # ── ROC curves + robustness check (from the notebook) ──
+    roc_path = os.path.join(BASE_DIR, "roc_curves.png")
+    has_robust = os.path.exists(ROBUSTNESS_CSV)
+    if os.path.exists(roc_path) or has_robust:
+        st.markdown('<div class="section-header">ROC Curves & Robustness Check</div>', unsafe_allow_html=True)
+        rc1, rc2 = st.columns([1.2, 1])
+        if os.path.exists(roc_path):
+            rc1.image(roc_path, caption="ROC curves — all models (newest snapshot)", use_container_width=True)
+        if has_robust:
+            rc2.markdown("**ROC-AUC on two temporal hold-outs**")
+            rc2.dataframe(pd.read_csv(ROBUSTNESS_CSV, index_col=0), use_container_width=True)
+            rc2.caption("Each model re-trained on snapshots 2–6 and tested on snapshot 1. "
+                        "A similar ranking on both hold-outs means the result is not a one-month accident.")
+
+    if os.path.exists(BOOTSTRAP_CSV):
+        st.markdown('<div class="section-header">📏 Is the Difference Real? — Bootstrap 95% Confidence Intervals</div>', unsafe_allow_html=True)
+        ci = pd.read_csv(BOOTSTRAP_CSV, index_col=0)
+        ci_fig = go.Figure()
+        ci_fig.add_trace(go.Scatter(
+            x=ci["ROC-AUC"], y=ci.index, mode="markers",
+            marker=dict(size=10, color=["#f59e0b" if m == DEPLOYED_NAME else "#3b82f6" for m in ci.index]),
+            error_x=dict(type="data", symmetric=False,
+                         array=ci["95% CI high"] - ci["ROC-AUC"],
+                         arrayminus=ci["ROC-AUC"] - ci["95% CI low"], color="#94a3b8"),
+            hovertemplate="%{y}: %{x:.4f}<extra></extra>",
+        ))
+        ci_fig.update_layout(**PLOTLY_LAYOUT, height=60 + 38 * len(ci),
+                             xaxis_title="ROC-AUC with 95% confidence interval",
+                             yaxis=dict(autorange="reversed"))
+        st.plotly_chart(ci_fig, use_container_width=True, key="mh_ci")
+        st.dataframe(ci, use_container_width=True)
+        st.caption("Paired bootstrap (1,000 resamples of the test customers, same resamples for every model). "
+                   f"'Significant?' = yes when the 95% CI of the difference vs the reference model ({ci.columns[3].replace('Diff vs ', '')}) does not include 0.")
 
     # ── SHAP global plots ──
     st.markdown('<div class="fancy-divider"></div>', unsafe_allow_html=True)
@@ -1039,8 +1419,8 @@ def main():
         df = load_test_data()
 
     if not models:
-        st.error("⚠️  No model files found. Please ensure `xgboost_churn_model.joblib` or "
-                 "`rf_model.joblib` exists in the project directory.")
+        st.error("⚠️  No model files found. Run the notebook (Step 16b / Step 19) to create "
+                 "`lightgbm_default_model.joblib` in the project directory.")
         st.info(f"Looking in: `{BASE_DIR}`")
         st.stop()
 
@@ -1055,30 +1435,39 @@ def main():
           E-Commerce Churn Intelligence System
         </div>
         <div style="font-size:13px;color:#64748b;">
-          REES46 Dataset · XGBoost + Random Forest · SHAP Explainability · FYP Dashboard
+          REES46 Dataset · LightGBM · SHAP Explainability · Rule-Based Retention · FYP Dashboard
         </div>
       </div>
     </div>
     <div class="fancy-divider"></div>
     """, unsafe_allow_html=True)
 
-    xgb_model = models.get("Tuned XGBoost")   # SHAP source for the rule engine
+    explain_model = active_model   # the deployed model also provides the SHAP values for the rules
 
-    tab1, tab2, tab3, tab4 = st.tabs([
-        "📊  Executive Overview",
-        "🎯  Retention Action List",
-        "🔎  Customer Risk Profiler",
-        "🏥  Model Health & Diagnostics",
+    tabs = st.tabs([
+        "📊  Overview",
+        "💰  Profit Planner",
+        "🎯  Action List",
+        "🔎  Customer Profiler",
+        "📤  Batch Scoring",
+        "🏥  Model Health",
+        "❓  Help",
     ])
 
-    with tab1:
+    with tabs[0]:
         tab_overview(df, active_model, threshold, model_name)
-    with tab2:
-        tab_actions(df, active_model, threshold, model_name, xgb_model)
-    with tab3:
-        tab_profiler(df, active_model, threshold, model_name, xgb_model)
-    with tab4:
-        tab_model_health()
+    with tabs[1]:
+        tab_planner(df, active_model, threshold, model_name)
+    with tabs[2]:
+        tab_actions(df, active_model, threshold, model_name, explain_model)
+    with tabs[3]:
+        tab_profiler(df, active_model, threshold, model_name, explain_model)
+    with tabs[4]:
+        tab_batch(df, active_model, threshold, explain_model)
+    with tabs[5]:
+        tab_model_health(df, models, threshold)
+    with tabs[6]:
+        tab_help()
 
 
 if __name__ == "__main__":

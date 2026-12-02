@@ -1,0 +1,9 @@
+,ROC-AUC (test: snapshot 0),ROC-AUC (test: snapshot 1),Rank (snapshot 0),Rank (snapshot 1),Mean ROC-AUC
+LightGBM,0.8814,0.9086,1,1,0.895
+Tuned LightGBM,0.8808,0.908,2,2,0.8944
+Tuned XGBoost,0.8798,0.9076,5,3,0.8937
+Tuned Random Forest,0.8799,0.9059,4,4,0.8929
+XGBoost,0.8781,0.9054,6,5,0.8918
+Random Forest,0.88,0.902,3,6,0.891
+Decision Tree,0.8745,0.8995,7,7,0.887
+Logistic Regression,0.7879,0.8174,8,8,0.8027

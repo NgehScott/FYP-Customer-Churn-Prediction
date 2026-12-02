@@ -10,7 +10,7 @@
 | Property | Value |
 |---|---|
 | File | `rees46_customer_model.csv` (~261 MB) |
-| Rows | ~112,000 customers |
+| Rows | 112,610 monthly snapshots of 21,605 customers (`time_step` 0 = newest, 6 = oldest) |
 | Columns | **276 total** |
 | Target | `target_event` (binary: 1 = churned, 0 = retained) |
 
@@ -76,7 +76,10 @@
 |---|---|
 | `row_id` | Arbitrary row index — no predictive signal |
 | `user_id` | Customer identifier — high-cardinality, no causal signal |
-| `time_step` | Dataset construction timestep — not a customer behaviour feature |
+| `time_step` | Snapshot month index — not a customer behaviour feature. **Kept aside (not as a feature) to build the temporal train/test split.** |
+
+> [!IMPORTANT]
+> `user_id` and `time_step` are also kept aside in a separate `meta` table: `time_step` defines the temporal split and `user_id` defines the groups for `GroupKFold` during tuning (see Section 5).
 
 ---
 
@@ -106,23 +109,34 @@
 
 ---
 
-## 3. ✅ Final Feature Set (Proposed)
+### 2e. Calendar-Period Features (added after the first model run)
+
+> [!WARNING]
+> The first model run ranked `start_year_mean` among the top-8 SHAP features. Inspecting the data showed why: churn rises from **9% in the oldest snapshot to 63% in the newest**, and the calendar features rise with the snapshot date. The model was partly learning *which month it is* rather than *how the customer behaves*.
+
+| Column | Reason to Drop |
+|---|---|
+| `start_year_mean`, `start_month_mean`, `start_week_mean`, `start_yearday_mean`, `start_monthday_mean` | Encode the calendar date of the snapshot, not customer behaviour; act as a proxy for the period's churn rate |
+
+`start_hour_mean`, `start_weekday_mean` and `start_isweekend_mean` are **kept**, because they describe a customer's shopping habits (time of day, weekday vs weekend).
+
+**Total dropped:** 5 columns.
+
+---
+
+## 3. ✅ Final Feature Set (Implemented: 49 features)
 
 After all drops, the working feature set is:
 
 | Category | Features | Count |
 |---|---|---|
 | **R — Recency** | `session_recency_mean`, `purchase_recency_mean`, `inter_session_time_mean`, `inter_purchase_time_mean` | 4 |
-| **F — Frequency** | `haspurchase_mean`, `click_count_mean`, `view_count_mean`, `cart_count_mean`, `purchase_count_mean`, `session_number_mean`, `purchase_number_mean`, `session_count_ratio`, `click_count_ratio`, `transaction_count_ratio`, `session_count_month_lag0–3`, `session_count_month_ma3`, `purchase_count_month_lag0–3`, `purchase_count_month_ma3` | 18 |
-| **M — Monetary** | `view_revenue_mean`, `cart_revenue_mean`, `purchase_revenue_mean`, `purchase_revenue_month_lag0–3`, `purchase_revenue_month_ma3` | 9 |
+| **F — Frequency** | `haspurchase_mean`, `click_count_mean`, `view_count_mean`, `cart_count_mean`, `purchase_count_mean`, `session_number_mean`, `purchase_number_mean`, `session_count_ratio`, `click_count_ratio`, `transaction_count_ratio`, `session_count_month_lag0–3`, `session_count_month_ma3`, `purchase_count_month_lag0–3`, `purchase_count_month_ma3` | 20 |
+| **M — Monetary** | `view_revenue_mean`, `cart_revenue_mean`, `purchase_revenue_mean`, `purchase_revenue_month_lag0–3`, `purchase_revenue_month_ma3` | 8 |
 | **Session Behaviour** | `length_mean`, `start_hour_mean`, `start_weekday_mean`, `start_isweekend_mean`, `time_to_click_mean`, `time_to_view_mean`, `time_to_cart_mean`, `time_to_purchase_mean` | 8 |
 | **Revenue-Timing** | `time_to_click_revenue_mean`, `time_to_view_revenue_mean`, `time_to_cart_revenue_mean`, `time_to_purchase_revenue_mean` | 4 |
 | **Customer Value (Historical)** | `customer_value_month_lag0–3`, `customer_value_month_ma3` | 5 |
-| **Temporal Seasonality** | `start_year_mean`, `start_month_mean`, `start_monthday_mean`, `start_yearday_mean`, `start_week_mean` | 5 |
-| **TOTAL** | | **~53 features** |
-
-> [!NOTE]
-> The column `start_year_mean` may have near-zero variance if the dataset covers a narrow time window. It will be evaluated and dropped if its variance is effectively zero.
+| **TOTAL** | | **49 features** |
 
 ---
 
@@ -139,30 +153,32 @@ After all drops, the working feature set is:
 | Aggregate redundancy (`_max`) | All `*_max` columns | 31 |
 | Aggregate redundancy (`_stddev`) | All `*_stddev` columns | 31 |
 | Aggregate redundancy (`_cv`) | All `*_cv` columns | 31 |
-| **TOTAL DROPPED** | | **~221 columns** |
+| Calendar-period features | `start_year/month/week/yearday/monthday_mean` | 5 |
+| **TOTAL DROPPED** | | **226 columns** |
 
-**Remaining columns: ~55 features + 1 target = ~56 columns**
+**Remaining columns: 49 features + 1 target (`target_event`) = 50 columns**
 
 ---
 
-## 5. Proposed End-to-End Pipeline
+## 5. Implemented End-to-End Pipeline
+
+> [!NOTE]
+> The original plan used a random 80/20 stratified split, with imputation **before** the split. Both were changed after the audit found that each customer appears in up to 7 monthly snapshots: a random split puts the same customer in train and test, and imputing before the split leaks test-set statistics. The pipeline below is what `fyp_churn_pipeline.ipynb` implements.
 
 ```mermaid
 flowchart TD
-    A["Raw CSV\n(276 cols, ~112k rows)"] --> B["Step 1: Load with pandas\nnrows=None, dtype=float32 for efficiency"]
-    B --> C["Step 2: Drop leakage columns\ntarget_actual_profit, target_revenue,\ntarget_customer_value, target_customer_value_lag1"]
-    C --> D["Step 3: Drop black-box columns\nview_latent_factor0–40\npurchase_latent_factor0–17"]
-    D --> E["Step 4: Drop identifiers\nrow_id, user_id, time_step"]
-    E --> F["Step 5: Drop redundant aggregates\n*_sum, *_min, *_max, *_stddev, *_cv"]
-    F --> G["Step 6: Separate X and y\nX = all remaining feature cols\ny = target_event"]
-    G --> H["Step 7: Impute missing values\nSimpleImputer strategy='median'"]
-    H --> I["Step 8: 80/20 Stratified Train/Test Split\ntest_size=0.2, stratify=y, random_state=42"]
-    I --> J["Step 9: Apply SMOTE to TRAIN ONLY\nSMOTE on X_train, y_train\nX_train_res, y_train_res"]
-    J --> K["Step 10: Export to CSV\nX_train_res + y_train_res → train_balanced.csv\nX_test + y_test → test_clean.csv"]
-    K --> L["Step 11: Train XGBClassifier\nscale_pos_weight auto, eval_metric='logloss'"]
-    L --> M["Step 12: Evaluate\nClassification Report\nConfusion Matrix"]
-    M --> N["Step 13: SHAP Analysis\nTreeExplainer → summary_plot (bar + dot)"]
-    N --> O["Step 14: Business Report\nTop-3 churn drivers in plain English"]
+    A["Raw CSV\n(276 cols, 112,610 rows, 21,605 customers)"] --> B["Step 1: Load with pandas\ndtype=float32"]
+    B --> C["Step 2: Drop 4 leakage targets,\n59 latent factors, 155 redundant aggregates,\n5 calendar-period features"]
+    C --> D["Step 3: Keep user_id + time_step aside (meta)\nX = 49 features, y = target_event"]
+    D --> E["Step 4: Temporal split\nTrain = snapshots 1–6 (91,005)\nTest = snapshot 0, newest (21,605)"]
+    E --> F["Step 5: Median imputation\nfit on TRAIN only"]
+    F --> G["Step 6: SMOTE on TRAIN only\n91,005 → 137,128 rows (50:50)"]
+    G --> H["Step 7: Train 8 models\nLR, DT, RF, XGBoost, LightGBM\n+ tuned RF / XGBoost / LightGBM"]
+    H --> I["Step 8: Tuning\nRandomizedSearchCV, GroupKFold on user_id,\nSMOTE inside each fold, scored on ROC-AUC"]
+    I --> J["Step 9: Evaluate on snapshot 0\nROC-AUC (primary), F1, Precision, Recall"]
+    J --> K["Step 10: Robustness check (train snapshots 2–6, test snapshot 1)\n+ paired bootstrap 95% CIs"]
+    K --> L["Step 11: Select LightGBM (highest ROC-AUC, significant)\nSHAP TreeExplainer on LightGBM"]
+    L --> M["Step 12: Rule-based retention engine\n+ Streamlit dashboard"]
 ```
 
 ---
@@ -172,7 +188,10 @@ flowchart TD
 | Concern | Mitigation |
 |---|---|
 | **Data Leakage (target)** | `target_actual_profit`, `target_revenue`, `target_customer_value*` dropped before any split |
-| **Data Leakage (SMOTE)** | SMOTE applied **after** train/test split, only to `X_train` |
+| **Data Leakage (SMOTE)** | SMOTE applied **after** the split, only to the training set, and inside each CV fold during tuning |
+| **Data Leakage (repeat customers)** | Temporal split by `time_step`; tuning folds grouped by `user_id` |
+| **Data Leakage (imputation)** | Median imputer fitted on the training set only |
+| **Period proxy features** | Calendar-period features dropped (Section 2e) |
 | **Multicollinearity** | Only `_mean` aggregates retained; reduces VIF and improves SHAP readability |
 | **Class Imbalance** | SMOTE on training set; test set remains natural distribution for real-world metrics |
 | **Memory Efficiency** | Chunk-free full load; `dtype` narrowing (float32) where possible |
@@ -185,16 +204,12 @@ flowchart TD
 ```mermaid
 xychart-beta
     title "Column Budget (276 total)"
-    x-axis ["Leakage Targets", "Latent Factors", "Identifiers", "Redundant Aggregates", "KEPT Features"]
+    x-axis ["Leakage Targets", "Latent Factors", "Identifiers", "Redundant + Period", "KEPT (49 + target)"]
     y-axis "Number of Columns" 0 --> 160
-    bar [4, 59, 3, 155, 55]
+    bar [4, 59, 3, 160, 50]
 ```
 
 ---
 
 > [!IMPORTANT]
-> **Awaiting your approval before writing Phase 2 code.**  
-> Please confirm or request changes to:  
-> 1. The multicollinearity reduction strategy (keeping only `_mean` variants)  
-> 2. The final feature set composition  
-> 3. Any additional columns you'd like to include or exclude
+> **Implemented.** This audit is applied in Steps 3–8 of `fyp_churn_pipeline.ipynb`. Section 2e (calendar-period features) and the temporal split in Section 5 were added after the first model run revealed the period effect and the repeated-customer structure.
