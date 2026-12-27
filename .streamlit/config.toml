@@ -4,3 +4,11 @@ gatherUsageStats = false
 [server]
 port = 8501
 headless = false
+
+[theme]
+base = "light"
+primaryColor = "#0f8b8d"
+backgroundColor = "#eef1f6"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#1d2638"
+font = "sans serif"

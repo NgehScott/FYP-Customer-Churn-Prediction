@@ -34,186 +34,149 @@ st.set_page_config(
 )
 
 # ─────────────────────────────────────────────────────────────────────────────
-# GLOBAL CSS — Dark glass-morphism theme
+# GLOBAL CSS — "retention desk" design
 # ─────────────────────────────────────────────────────────────────────────────
 st.markdown("""
 <style>
-/* ── Fonts ── */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap');
 
-/* ── Root variables ── */
+/* ChurnSight "retention desk": ink control rail, mist page, teal = kept, rose = leaving */
 :root {
-    --bg-dark:        #0a0e1a;
-    --bg-card:        #111827;
-    --bg-card2:       #1a2235;
-    --accent-blue:    #3b82f6;
-    --accent-purple:  #8b5cf6;
-    --accent-green:   #10b981;
-    --accent-red:     #ef4444;
-    --accent-amber:   #f59e0b;
-    --text-primary:   #f1f5f9;
-    --text-secondary: #94a3b8;
-    --border:         rgba(255,255,255,0.08);
-    --radius:         14px;
-    --shadow:         0 8px 32px rgba(0,0,0,0.5);
+    --ink:            #172033;
+    --ink-2:          #222d45;
+    --bg-dark:        #eef1f6;   /* page (name kept for older rules) */
+    --bg-card:        #ffffff;
+    --bg-card2:       #f6f8fb;
+    --accent-blue:    #0f8b8d;   /* primary = retention teal */
+    --accent-purple:  #4c5c96;
+    --accent-green:   #0f8b8d;
+    --accent-red:     #d64550;
+    --accent-amber:   #c98a12;
+    --text-primary:   #1d2638;
+    --text-secondary: #5b6578;
+    --border:         #dfe4ec;
+    --radius:         12px;
+    --shadow:         none;
 }
 
-/* ── App background ── */
-.stApp { background: var(--bg-dark) !important; font-family: 'Inter', sans-serif; }
-[data-testid="stAppViewContainer"] { background: var(--bg-dark); }
-[data-testid="stHeader"] { background: transparent; }
+html, body, .stApp { font-family: 'DM Sans', 'Segoe UI', system-ui, sans-serif; font-size: 16px; }
+.stApp { background: var(--bg-dark) !important; }
+[data-testid="stHeader"], [data-testid="stToolbar"], footer, [data-testid="stDecoration"] { display: none !important; }
+.block-container { padding-top: 1.6rem !important; max-width: 1380px; }
+html, body, [class*="css"], p, label, span, li { color: var(--text-primary) !important; }
+p, li { font-size: 15.5px; line-height: 1.6; }
+h1, h2, h3, h4 { font-family: 'Sora','Segoe UI',sans-serif !important; letter-spacing: -0.01em; }
+[data-testid="stWidgetLabel"] p { font-size: 15px !important; font-weight: 600 !important; }
+[data-testid="stCaptionContainer"] p { font-size: 14px !important; color: var(--text-secondary) !important; }
 
-/* ── Sidebar ── */
-[data-testid="stSidebar"] {
-    background: linear-gradient(180deg, #0d1424 0%, #111827 100%) !important;
-    border-right: 1px solid var(--border) !important;
-}
-[data-testid="stSidebar"] .stMarkdown h2,
-[data-testid="stSidebar"] .stMarkdown h3 { color: var(--text-primary) !important; }
+/* ── Control rail (sidebar) ── */
+[data-testid="stSidebar"] { background: var(--ink) !important; border-right: none !important; }
+[data-testid="stSidebar"] * { color: #dfe5f0 !important; }
+[data-testid="stSidebar"] h3 { font-size: 16px !important; color: #ffffff !important; }
+[data-testid="stSidebar"] hr { border-color: rgba(255,255,255,.12) !important; }
+[data-testid="stSidebar"] [data-testid="stWidgetLabel"] p { color: #ffffff !important; }
+[data-testid="stSidebar"] [data-testid="stSliderThumbValue"] { color: #7fd3d4 !important; font-weight: 700; }
+[data-testid="stSidebarCollapseButton"] svg, [data-testid="stSidebarCollapsedControl"] svg { color: #9aa6bd !important; }
+.rail-brand { display:flex; align-items:center; gap:12px; padding: 8px 2px 18px; }
+.rail-mark { width:38px; height:38px; border-radius:11px; background: var(--accent-blue); position:relative; flex:none; }
+.rail-mark::before { content:""; position:absolute; left:9px; top:9px; width:20px; height:20px; border-radius:50%;
+                     border:3px solid #fff; border-right-color: transparent; transform: rotate(-30deg); }
+.rail-mark::after { content:""; position:absolute; right:7px; top:8px; width:7px; height:7px; border-radius:50%; background:#ffd1d5; }
+.rail-name { font-family:'Sora','Segoe UI Semibold','Segoe UI',sans-serif; font-size:21px; font-weight:700; color:#fff !important; line-height:1.1; }
+.rail-tag { font-size:13px; color:#9aa6bd !important; }
+.rail-note { font-size:13.5px; line-height:1.55; color:#9aa6bd !important; margin-top: 8px; }
+.rail-note b { color:#dfe5f0 !important; }
 
-/* ── All text ── */
-html, body, [class*="css"], p, label, span { color: var(--text-primary) !important; }
+/* ── Top bar ── */
+.topbar { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; flex-wrap:wrap; margin-bottom: 14px; }
+.topbar-title { font-family:'Sora','Segoe UI Semibold','Segoe UI',sans-serif; font-size: 26px; font-weight: 700; color: var(--ink) !important; letter-spacing:-0.02em; }
+.topbar-sub { font-size: 15px; color: var(--text-secondary) !important; margin-top: 2px; }
+.chips { display:flex; gap:8px; flex-wrap:wrap; }
+.chip { background:#fff; border:1px solid var(--border); border-radius:999px; padding:6px 14px; font-size:14px; color: var(--text-secondary) !important; }
+.chip b { color: var(--ink) !important; }
 
-/* ── KPI Metric cards ── */
-.kpi-card {
-    background: linear-gradient(135deg, var(--bg-card) 0%, var(--bg-card2) 100%);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 22px 26px;
-    text-align: center;
-    transition: transform .2s, box-shadow .2s;
-    box-shadow: var(--shadow);
-}
-.kpi-card:hover { transform: translateY(-3px); box-shadow: 0 16px 40px rgba(0,0,0,0.6); }
-.kpi-label { font-size: 11px; font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-secondary) !important; margin-bottom: 8px; }
-.kpi-value { font-size: 2.4rem; font-weight: 800; line-height: 1; }
-.kpi-delta { font-size: 12px; color: var(--text-secondary) !important; margin-top: 6px; }
-.kpi-blue   { color: var(--accent-blue);   }
-.kpi-green  { color: var(--accent-green);  }
-.kpi-red    { color: var(--accent-red);    }
-.kpi-amber  { color: var(--accent-amber);  }
+/* ── Navigation (tabs as a pill bar) ── */
+.stTabs [role="tablist"] { gap: 4px !important; background: #fff; border: 1px solid var(--border) !important; border-radius: 999px;
+                           padding: 5px; width: fit-content; max-width: 100%; overflow-x: auto; }
+.stTabs [role="tablist"]::after, .stTabs [role="tablist"]::before { display: none !important; }
+.stTabs [role="tab"] { border-radius: 999px !important; padding: 9px 18px !important; border: none !important; margin: 0 !important; }
+.stTabs [role="tab"] p { font-size: 15px !important; font-weight: 600 !important; color: var(--text-secondary) !important; }
+.stTabs [role="tab"][aria-selected="true"] { background: var(--ink) !important; }
+.stTabs [role="tab"][aria-selected="true"] p { color: #ffffff !important; }
+.stTabs [role="tab"]:hover p { color: var(--ink) !important; }
+.stTabs [role="tab"][aria-selected="true"]:hover p { color: #ffffff !important; }
+.stTabs .react-aria-SelectionIndicator { display: none !important; }
+.stTabs [role="tablist"] + div, .stTabs [role="tabpanel"] { padding-top: 10px; }
+.stTabs [data-baseweb="tab-list"] { gap: 4px; background: #fff; border: 1px solid var(--border); border-radius: 999px;
+                                     padding: 5px; width: fit-content; max-width: 100%; overflow-x: auto; }
+.stTabs [data-baseweb="tab"] { height: auto; border-radius: 999px; padding: 9px 18px; background: transparent; border: none; }
+.stTabs [data-baseweb="tab"] p { font-size: 15px !important; font-weight: 600 !important; color: var(--text-secondary) !important; }
+.stTabs [aria-selected="true"] { background: var(--ink) !important; }
+.stTabs [aria-selected="true"] p { color: #ffffff !important; }
+.stTabs [data-baseweb="tab-highlight"], .stTabs [data-baseweb="tab-border"] { display: none !important; }
+.stTabs [data-baseweb="tab-panel"] { padding-top: 22px; }
 
-/* ── Section headers ── */
-.section-header {
-    font-size: 18px; font-weight: 700; color: var(--text-primary) !important;
-    border-left: 4px solid var(--accent-blue);
-    padding-left: 12px; margin: 28px 0 16px;
-}
+/* ── Page headings inside tabs ── */
+.hero-header { padding: 4px 0 2px; }
+.hero-title { font-family:'Sora','Segoe UI Semibold','Segoe UI',sans-serif; font-size: 1.75rem; font-weight: 700; color: var(--ink) !important; letter-spacing:-0.02em; }
+.hero-subtitle { font-size: 16px; color: var(--text-secondary) !important; margin-top: 4px; max-width: 70ch; }
+.fancy-divider { height: 0; margin: 14px 0 18px; }
+.section-header { font-family:'Sora','Segoe UI Semibold','Segoe UI',sans-serif; font-size: 18px; font-weight: 600; color: var(--ink) !important;
+                  margin: 30px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
 
-/* ── Risk badge ── */
-.risk-badge {
-    display: inline-block;
-    padding: 6px 18px; border-radius: 999px;
-    font-size: 13px; font-weight: 700; letter-spacing: .5px;
-    text-transform: uppercase;
-}
-.risk-high   { background: rgba(239,68,68,.18);  color: #ef4444 !important; border: 1px solid rgba(239,68,68,.4);  }
-.risk-medium { background: rgba(245,158,11,.18); color: #f59e0b !important; border: 1px solid rgba(245,158,11,.4); }
-.risk-low    { background: rgba(16,185,129,.18); color: #10b981 !important; border: 1px solid rgba(16,185,129,.4); }
+/* ── Overview banner: the one bold element ── */
+.banner { background: var(--ink); border-radius: 20px; padding: 30px 34px; margin-bottom: 18px; }
+.banner-line { font-family:'Sora','Segoe UI Semibold','Segoe UI',sans-serif; font-size: 30px; line-height: 1.25; font-weight: 600; color:#fff !important;
+               letter-spacing:-0.02em; max-width: 30ch; }
+.banner-sub { font-size: 15.5px; color:#aab4c8 !important; margin-top: 10px; max-width: 62ch; }
+.strip { display:flex; height: 18px; border-radius: 999px; overflow:hidden; margin-top: 24px; background:#2b3650; }
+.strip div { height:100%; }
+.strip-key { display:flex; gap: 26px; flex-wrap: wrap; margin-top: 12px; }
+.strip-key span { font-size: 14.5px; color:#cfd7e6 !important; }
+.strip-key i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:7px; }
+.strip-key b { color:#fff !important; font-family:'Sora','Segoe UI Semibold','Segoe UI',sans-serif; }
 
-/* ── Customer card ── */
-.customer-card {
-    background: linear-gradient(135deg, #1e2d4a 0%, #162236 100%);
-    border: 1px solid rgba(59,130,246,.25);
-    border-radius: var(--radius); padding: 20px 24px;
-    box-shadow: 0 4px 24px rgba(59,130,246,.1);
-}
+/* ── KPI tiles ── */
+.kpi-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius);
+            padding: 18px 20px; text-align: left; height: 100%; }
+.kpi-label { font-size: 14px; font-weight: 600; color: var(--text-secondary) !important; margin-bottom: 6px; }
+.kpi-value { font-family:'Sora','Segoe UI Semibold','Segoe UI',sans-serif; font-size: 2rem; font-weight: 700; line-height: 1.15; letter-spacing:-0.02em; }
+.kpi-delta { font-size: 13.5px; color: var(--text-secondary) !important; margin-top: 6px; }
+.kpi-blue { color: var(--ink); } .kpi-green { color: var(--accent-green); }
+.kpi-red { color: var(--accent-red); } .kpi-amber { color: var(--accent-amber); }
 
-/* ── Insight box ── */
-.insight-box {
-    background: rgba(139,92,246,.08);
-    border: 1px solid rgba(139,92,246,.3);
-    border-radius: var(--radius); padding: 16px 20px; margin-top: 12px;
-}
-.insight-title { font-size: 12px; font-weight: 700; color: #8b5cf6 !important;
-                 letter-spacing: 1px; text-transform: uppercase; margin-bottom: 6px; }
+/* ── Badges and panels ── */
+.risk-badge { display:inline-block; padding: 5px 14px; border-radius: 999px; font-size: 14px; font-weight: 700; }
+.risk-high   { background:#fbe9eb; color:#b8323d !important; }
+.risk-medium { background:#fbf1dc; color:#9a6a0b !important; }
+.risk-low    { background:#e3f3f3; color:#0b6f71 !important; }
+.customer-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px 24px; }
+.insight-box { background:#f1f3fa; border:1px solid #d9def0; border-radius: var(--radius); padding: 16px 20px; margin-top: 12px; }
+.insight-title { font-size: 14.5px; font-weight: 700; color: #4c5c96 !important; margin-bottom: 6px; }
+.prescription-box { background:#e9f5f5; border:1px solid #bfe1e1; border-radius: var(--radius); padding: 16px 20px; margin-top: 12px; }
+.prescription-title { font-size: 14.5px; font-weight: 700; color: #0b6f71 !important; margin-bottom: 6px; }
+.feat-pill { display:inline-block; background: var(--bg-card2); border:1px solid var(--border); border-radius: 6px;
+             padding: 3px 10px; font-size: 14px; font-weight: 600; color: var(--ink) !important; margin: 2px; }
+.info-chip { display:inline-block; background:#e3f3f3; border-radius:999px; padding:2px 10px; font-size:13px;
+             color:#0b6f71 !important; font-weight:600; margin-left:6px; vertical-align: middle; }
 
-/* ── Prescription box ── */
-.prescription-box {
-    background: rgba(16,185,129,.08);
-    border: 1px solid rgba(16,185,129,.3);
-    border-radius: var(--radius); padding: 16px 20px; margin-top: 12px;
-}
-.prescription-title { font-size: 12px; font-weight: 700; color: #10b981 !important;
-                      letter-spacing: 1px; text-transform: uppercase; margin-bottom: 6px; }
-
-/* ── Feature value pill ── */
-.feat-pill {
-    display: inline-block; background: rgba(59,130,246,.12);
-    border: 1px solid rgba(59,130,246,.25); border-radius: 6px;
-    padding: 3px 10px; font-size: 12px; font-weight: 600;
-    color: #93c5fd !important; margin: 2px;
-}
-
-/* ── Divider ── */
-.fancy-divider {
-    height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(255,255,255,.12), transparent);
-    margin: 24px 0;
-}
-
-/* ── Tab styling ── */
-.stTabs [data-baseweb="tab-list"] {
-    gap: 8px; background: transparent; border-bottom: 1px solid var(--border);
-    padding-bottom: 0;
-}
-.stTabs [data-baseweb="tab"] {
-    background: transparent; border: 1px solid var(--border);
-    border-radius: 10px 10px 0 0; color: var(--text-secondary) !important;
-    font-weight: 500; font-size: 14px; padding: 10px 20px;
-    transition: all .2s;
-}
-.stTabs [aria-selected="true"] {
-    background: linear-gradient(180deg, rgba(59,130,246,.2) 0%, transparent 100%) !important;
-    border-color: var(--accent-blue) !important; color: var(--accent-blue) !important;
-}
-
-/* ── Slider ── */
-[data-testid="stSlider"] > div > div { background: var(--bg-card2) !important; }
-
-/* ── Selectbox ── */
-.stSelectbox > div > div {
-    background: var(--bg-card2) !important;
-    border: 1px solid var(--border) !important; border-radius: 8px !important;
-}
-
-/* ── Number input ── */
-.stNumberInput > div > div > input {
-    background: var(--bg-card2) !important;
-    border: 1px solid var(--border) !important; border-radius: 8px !important;
-    color: var(--text-primary) !important;
-}
-
-/* ── DataFrame ── */
-[data-testid="stDataFrame"] { border-radius: var(--radius); overflow: hidden; }
-
-/* ── Spinner ── */
-[data-testid="stSpinner"] { color: var(--accent-blue) !important; }
-
-/* ── Progress bar ── */
-.stProgress > div > div > div { background: linear-gradient(90deg, #3b82f6, #8b5cf6) !important; }
-
-/* ── Tooltip icon ── */
-.info-chip {
-    display: inline-block; background: rgba(59,130,246,.15);
-    border-radius: 999px; padding: 2px 10px;
-    font-size: 11px; color: #93c5fd !important;
-    font-weight: 600; margin-left: 6px; vertical-align: middle;
-}
-
-/* ── Hero header ── */
-.hero-header {
-    text-align: center; padding: 32px 0 8px;
-}
-.hero-title {
-    font-size: 2.4rem; font-weight: 800;
-    background: linear-gradient(135deg, #60a5fa 0%, #a78bfa 50%, #34d399 100%);
-    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-    background-clip: text; line-height: 1.2; margin-bottom: 8px;
-}
-.hero-subtitle {
-    font-size: 15px; color: var(--text-secondary) !important; font-weight: 400;
-}
+/* ── Widgets ── */
+[data-testid="stDataFrame"] { border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); }
+[data-testid="stExpander"] { background: var(--bg-card); border-radius: var(--radius); border-color: var(--border) !important; }
+[data-testid="stExpander"] summary p { font-size: 15.5px !important; font-weight: 600 !important; }
+.stButton button { border-radius: 999px !important; font-weight: 600 !important; }
+.stButton button[kind="primary"] { background: var(--accent-blue) !important; border-color: var(--accent-blue) !important; }
+.stButton button[kind="primary"] p { color: #ffffff !important; }
+[data-testid="stDownloadButton"] button { border-radius: 999px !important; }
+[data-tag] { background: #e3f3f3 !important; border: 1px solid #bfe1e1 !important; }
+[data-tag] span, [data-tag] button { color: #0b6f71 !important; font-size: 14px !important; }
+.stProgress > div > div > div { background: var(--accent-blue) !important; }
+.email-meta { display:flex; gap:22px; flex-wrap:wrap; background:#fff; border:1px solid var(--border);
+              border-radius: var(--radius); padding: 12px 16px; margin-bottom: 12px; }
+.email-meta span { font-size: 14.5px; color: var(--text-secondary) !important; }
+.email-meta b { color: var(--ink) !important; }
+.stTextArea textarea, .stTextInput input { font-size: 15px !important; background:#fff !important; }
+*:focus-visible { outline: 2px solid var(--accent-blue) !important; outline-offset: 2px; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -240,7 +203,7 @@ HIGH_RISK_CUTOFF = 0.70
 PLOTLY_LAYOUT = dict(
     paper_bgcolor="rgba(0,0,0,0)",
     plot_bgcolor="rgba(0,0,0,0)",
-    font=dict(family="Inter", color="#94a3b8"),
+    font=dict(family="DM Sans", color="#374151", size=13),
     margin=dict(l=20, r=20, t=40, b=20),
 )
 
@@ -259,30 +222,30 @@ def gauge_fig(prob: float) -> go.Figure:
     """Animated semi-circular gauge for churn probability."""
     pct = round(prob * 100, 1)
     if pct >= 70:
-        color = "#ef4444"
+        color = "#d64550"
     elif pct >= 40:
-        color = "#f59e0b"
+        color = "#c98a12"
     else:
-        color = "#10b981"
+        color = "#0f8b8d"
 
     fig = go.Figure(go.Indicator(
         mode="gauge+number+delta",
         value=pct,
         number={"suffix": "%", "font": {"size": 44, "color": color, "family": "Inter"}},
-        delta={"reference": 50, "increasing": {"color": "#ef4444"}, "decreasing": {"color": "#10b981"}},
+        delta={"reference": 50, "increasing": {"color": "#d64550"}, "decreasing": {"color": "#0f8b8d"}},
         gauge={
-            "axis": {"range": [0, 100], "tickwidth": 1, "tickcolor": "#334155",
-                     "tickfont": {"color": "#64748b", "size": 11}},
+            "axis": {"range": [0, 100], "tickwidth": 1, "tickcolor": "#9ca3af",
+                     "tickfont": {"color": "#6b7280", "size": 11}},
             "bar": {"color": color, "thickness": 0.28},
             "bgcolor": "rgba(0,0,0,0)",
             "borderwidth": 0,
             "steps": [
-                {"range": [0, 40],  "color": "rgba(16,185,129,0.12)"},
-                {"range": [40, 70], "color": "rgba(245,158,11,0.12)"},
-                {"range": [70, 100],"color": "rgba(239,68,68,0.12)"},
+                {"range": [0, 40],  "color": "rgba(15,139,141,0.12)"},
+                {"range": [40, 70], "color": "rgba(201,138,18,0.12)"},
+                {"range": [70, 100],"color": "rgba(214,69,80,0.12)"},
             ],
             "threshold": {
-                "line": {"color": "#64748b", "width": 2},
+                "line": {"color": "#6b7280", "width": 2},
                 "thickness": 0.75, "value": 50,
             },
         },
@@ -291,7 +254,7 @@ def gauge_fig(prob: float) -> go.Figure:
         paper_bgcolor="rgba(0,0,0,0)",
         height=240,
         margin=dict(l=20, r=20, t=20, b=0),
-        font=dict(family="Inter"),
+        font=dict(family="DM Sans"),
     )
     return fig
 
@@ -302,7 +265,7 @@ def plotly_shap_waterfall(shap_values_row, feature_names, feature_values, base_v
     idx = np.argsort(np.abs(sv))[::-1][:top_n]
     vals = sv[idx]
     names = [f"{feature_names[i]}\n= {feature_values[i]:.2f}" for i in idx]
-    colors = ["#ef4444" if v > 0 else "#10b981" for v in vals]
+    colors = ["#d64550" if v > 0 else "#0f8b8d" for v in vals]
 
     fig = go.Figure(go.Bar(
         x=vals[::-1],
@@ -311,15 +274,15 @@ def plotly_shap_waterfall(shap_values_row, feature_names, feature_values, base_v
         marker_color=colors[::-1],
         text=[f"{'+' if v > 0 else ''}{v:.3f}" for v in vals[::-1]],
         textposition="outside",
-        textfont=dict(size=11, color="#94a3b8"),
+        textfont=dict(size=11, color="#4b5563"),
     ))
-    fig.add_vline(x=0, line_color="rgba(255,255,255,0.2)", line_width=1.5)
+    fig.add_vline(x=0, line_color="rgba(31,41,55,0.35)", line_width=1.5)
     fig.update_layout(
         **PLOTLY_LAYOUT,
-        title=dict(text=f"SHAP Explanation — Base: {base_value:.3f}", font=dict(size=13, color="#94a3b8"), x=0.5),
+        title=dict(text=f"SHAP Explanation — Base: {base_value:.3f}", font=dict(size=13, color="#4b5563"), x=0.5),
         height=400 + top_n * 6,
         xaxis_title="SHAP Value (Impact on Churn Probability)",
-        yaxis=dict(tickfont=dict(size=11, color="#94a3b8")),
+        yaxis=dict(tickfont=dict(size=11, color="#4b5563")),
     )
     return fig
 
@@ -329,14 +292,14 @@ def confusion_matrix_fig(tn, fp, fn, tp, model_name="Model"):
     text = [[f"TN<br>{tn:,}", f"FP<br>{fp:,}"], [f"FN<br>{fn:,}", f"TP<br>{tp:,}"]]
     fig = go.Figure(go.Heatmap(
         z=z, text=text, texttemplate="%{text}",
-        colorscale=[[0, "#0a1628"], [0.5, "#1e3a5f"], [1, "#3b82f6"]],
-        showscale=False, textfont=dict(size=14, color="white"),
+        colorscale=[[0, "#e9eef6"], [1, "#8ea3c6"]],
+        showscale=False, textfont=dict(size=16, color="#111827"),
         x=["Predicted Retained", "Predicted Churned"],
         y=["Actual Retained", "Actual Churned"],
     ))
     fig.update_layout(
         **PLOTLY_LAYOUT, height=280,
-        title=dict(text=model_name, font=dict(size=13, color="#94a3b8"), x=0.5),
+        title=dict(text=model_name, font=dict(size=13, color="#4b5563"), x=0.5),
         xaxis=dict(side="bottom", tickfont=dict(size=11)),
         yaxis=dict(tickfont=dict(size=11)),
     )
@@ -464,42 +427,39 @@ def compute_shap_row(model, X_row, feature_cols):
 def render_sidebar(models: dict) -> tuple[object, str, float]:
     with st.sidebar:
         st.markdown("""
-        <div style='text-align:center; padding:16px 0 24px;'>
-          <div style='font-size:2.2rem;'>🛒</div>
-          <div style='font-size:15px; font-weight:700; color:#f1f5f9; margin-top:4px;'>ChurnSight</div>
-          <div style='font-size:11px; color:#64748b; letter-spacing:.5px;'>See who's leaving, and why</div>
-        </div>
+        <div class='rail-brand'><div class='rail-mark'></div><div><div class='rail-name'>ChurnSight</div><div class='rail-tag'>See who's leaving, and why</div></div></div>
         """, unsafe_allow_html=True)
 
         st.markdown("---")
-        st.markdown("### ⚙️ Settings")
+        st.markdown("### Risk cut-off")
 
         # The deployed model drives every tab; other models can be explored
         # in the Model Health tab (Live Threshold Explorer).
         selected_name = next(iter(models))   # load_models() puts the deployed model first
         active_model = models[selected_name]
-        st.markdown(f'<div style="font-size:12px;color:#94a3b8;margin-bottom:8px;">'
-                    f'Deployed model: <b style="color:#f1f5f9;">{selected_name}</b></div>',
+        st.markdown(f'<div style="font-size:14px;color:#4b5563;margin-bottom:8px;">'
+                    f'Model in use: <b>{selected_name}</b></div>',
                     unsafe_allow_html=True)
 
         st.session_state.setdefault("threshold", 0.50)
         threshold = st.slider(
-            "Decision Threshold",
+            "Contact customers with a risk of at least",
             min_value=0.05, max_value=0.95, step=0.01, key="threshold",
             help="Lower → catch more churners (higher Recall). Higher → fewer false alarms (higher Precision).",
         )
 
-        # Dynamic threshold impact note
+        # Plain-language effect of the cut-off
         if threshold < 0.40:
-            st.markdown('<span style="color:#f59e0b;font-size:12px;">⚠️ Prioritising Recall — more alerts sent</span>', unsafe_allow_html=True)
+            note = "Low cut-off: you contact more customers and catch more leavers, but send more wasted offers."
         elif threshold > 0.60:
-            st.markdown('<span style="color:#10b981;font-size:12px;">✅ Prioritising Precision — fewer false alerts</span>', unsafe_allow_html=True)
+            note = "High cut-off: fewer, more certain contacts, but more leavers are missed."
         else:
-            st.markdown('<span style="color:#3b82f6;font-size:12px;">⚖️ Balanced Precision / Recall</span>', unsafe_allow_html=True)
+            note = "Balanced cut-off between catching leavers and avoiding wasted offers."
+        st.markdown(f'<div class="rail-note">{note}</div>', unsafe_allow_html=True)
 
         st.markdown("---")
-        st.caption("REES46 Dataset · 21,605 customers · 112,610 monthly snapshots · "
-                   "temporal hold-out (newest snapshot) · SMOTE on training set only")
+        st.markdown('<div class="rail-note"><b>Data</b><br>REES46 e-commerce data: 21,605 customers, scored on the newest '
+                    'month. The model was trained on the six earlier months.</div>', unsafe_allow_html=True)
 
     return active_model, selected_name, threshold
 
@@ -524,26 +484,36 @@ def tab_overview(df: pd.DataFrame, model, threshold: float, model_name: str):
     churn_rate = round(n_predicted_churn / n_total * 100, 1)
 
     # ── KPI Cards ──
-    st.markdown('<div class="hero-header"><div class="hero-title">Executive Overview</div><div class="hero-subtitle">Portfolio-level churn intelligence across all monitored customers</div></div>', unsafe_allow_html=True)
-    st.markdown('<div class="fancy-divider"></div>', unsafe_allow_html=True)
+    p_hi, p_md, p_lo = (n_high_risk / n_total * 100, n_medium_risk / n_total * 100, n_low_risk / n_total * 100)
+    st.markdown(f'''<div class="banner">
+      <div class="banner-line">{n_predicted_churn:,} of {n_total:,} customers are likely to stop buying next month.</div>
+      <div class="banner-sub">Each customer is scored from their recent visits, orders and spending. Customers at or above
+        the {threshold * 100:.0f}% cut-off count as at risk; move the cut-off in the left panel.</div>
+      <div class="strip"><div style="width:{p_hi:.2f}%;background:#d64550"></div>
+        <div style="width:{p_md:.2f}%;background:#e3a72f"></div><div style="width:{p_lo:.2f}%;background:#2fb3b4"></div></div>
+      <div class="strip-key">
+        <span><i style="background:#d64550"></i>Act within 48 hours <b>{n_high_risk:,}</b></span>
+        <span><i style="background:#e3a72f"></i>Next weekly campaign <b>{n_medium_risk:,}</b></span>
+        <span><i style="background:#2fb3b4"></i>Likely to stay <b>{n_low_risk:,}</b></span></div>
+    </div>''', unsafe_allow_html=True)
 
     c1, c2, c3, c4 = st.columns(4)
     with c1:
-        st.markdown(f"""<div class="kpi-card"><div class="kpi-label">Monitored Customers</div>
+        st.markdown(f"""<div class="kpi-card"><div class="kpi-label">Customers scored</div>
         <div class="kpi-value kpi-blue">{n_total:,}</div>
-        <div class="kpi-delta">Newest snapshot (untouched test set)</div></div>""", unsafe_allow_html=True)
+        <div class="kpi-delta">Newest month of data</div></div>""", unsafe_allow_html=True)
     with c2:
-        st.markdown(f"""<div class="kpi-card"><div class="kpi-label">Predicted Churn Rate</div>
+        st.markdown(f"""<div class="kpi-card"><div class="kpi-label">Predicted churn rate</div>
         <div class="kpi-value kpi-red">{churn_rate}%</div>
-        <div class="kpi-delta">Threshold: {threshold:.2f}</div></div>""", unsafe_allow_html=True)
+        <div class="kpi-delta">At a {threshold*100:.0f}% cut-off</div></div>""", unsafe_allow_html=True)
     with c3:
-        st.markdown(f"""<div class="kpi-card"><div class="kpi-label">High-Risk Customers</div>
+        st.markdown(f"""<div class="kpi-card"><div class="kpi-label">High-risk customers</div>
         <div class="kpi-value kpi-amber">{n_high_risk:,}</div>
-        <div class="kpi-delta">Prob ≥ {high_cut*100:.0f}% — Urgent action</div></div>""", unsafe_allow_html=True)
+        <div class="kpi-delta">Risk of {high_cut*100:.0f}% or more</div></div>""", unsafe_allow_html=True)
     with c4:
-        st.markdown(f"""<div class="kpi-card"><div class="kpi-label">Safe Customers</div>
+        st.markdown(f"""<div class="kpi-card"><div class="kpi-label">Likely to stay</div>
         <div class="kpi-value kpi-green">{n_low_risk:,}</div>
-        <div class="kpi-delta">Prob < threshold — Retained</div></div>""", unsafe_allow_html=True)
+        <div class="kpi-delta">Below the cut-off</div></div>""", unsafe_allow_html=True)
 
     st.markdown("<br>", unsafe_allow_html=True)
 
@@ -551,20 +521,20 @@ def tab_overview(df: pd.DataFrame, model, threshold: float, model_name: str):
     col_left, col_right = st.columns([1, 1.6])
 
     with col_left:
-        st.markdown('<div class="section-header">Risk Distribution</div>', unsafe_allow_html=True)
+        st.markdown('<div class="section-header">Risk groups</div>', unsafe_allow_html=True)
         donut = go.Figure(go.Pie(
-            labels=["🟢 Low Risk", "🟡 Medium Risk", "🔴 High Risk"],
+            labels=["Likely to stay", "Next weekly campaign", "Act within 48 hours"],
             values=[n_low_risk, n_medium_risk, n_high_risk],
             hole=0.62,
-            marker=dict(colors=["#10b981", "#f59e0b", "#ef4444"],
-                        line=dict(color="#0a0e1a", width=3)),
+            marker=dict(colors=["#2fb3b4", "#e3a72f", "#d64550"],
+                        line=dict(color="#ffffff", width=3)),
             textfont=dict(size=12, color="white"),
             hovertemplate="%{label}<br><b>%{value:,}</b> customers<br>%{percent}<extra></extra>",
         ))
         donut.add_annotation(
-            text=f"<b>{churn_rate}%</b><br><span style='font-size:11px'>Churn Rate</span>",
+            text=f"<b>{churn_rate}%</b><br><span style='font-size:14px'>at risk</span>",
             x=0.5, y=0.5, showarrow=False,
-            font=dict(size=20, color="#f1f5f9", family="Inter"),
+            font=dict(size=20, color="#1f2937", family="DM Sans"),
         )
         donut.update_layout(**PLOTLY_LAYOUT, height=280, showlegend=True,
                             legend=dict(orientation="h", y=-0.1, x=0.5, xanchor="center",
@@ -573,14 +543,14 @@ def tab_overview(df: pd.DataFrame, model, threshold: float, model_name: str):
 
     # ── Churn by activity segments ──
     with col_right:
-        st.markdown('<div class="section-header">Churn Risk by Recent Activity Level</div>', unsafe_allow_html=True)
+        st.markdown('<div class="section-header">Average risk by visits in the last 30 days</div>', unsafe_allow_html=True)
         if "session_count_month_lag0" in df.columns:
             df2 = df.copy()
             df2["__prob"] = probs
             df2["__activity"] = pd.cut(
                 df2["session_count_month_lag0"],
                 bins=[-1, 0, 2, 5, 10, 999],
-                labels=["0 sessions", "1-2 sessions", "3-5 sessions", "6-10 sessions", "10+ sessions"],
+                labels=["No visits", "1–2", "3–5", "6–10", "More than 10"],
             )
             seg = df2.groupby("__activity", observed=True)["__prob"].mean().reset_index()
             seg.columns = ["Activity Level", "Avg Churn Prob"]
@@ -591,17 +561,17 @@ def tab_overview(df: pd.DataFrame, model, threshold: float, model_name: str):
                 y=seg["Avg Churn Prob %"],
                 marker=dict(
                     color=seg["Avg Churn Prob %"],
-                    colorscale=[[0, "#10b981"], [0.5, "#f59e0b"], [1, "#ef4444"]],
+                    colorscale=[[0, "#2fb3b4"], [0.25, "#2fb3b4"], [0.6, "#e3a72f"], [1, "#d64550"]],
                     showscale=False,
                     line=dict(width=0),
                 ),
                 text=seg["Avg Churn Prob %"].apply(lambda v: f"{v}%"),
                 textposition="outside",
-                textfont=dict(size=12, color="#94a3b8"),
+                textfont=dict(size=12, color="#4b5563"),
             ))
             bar_fig.update_layout(**PLOTLY_LAYOUT, height=300,
-                                  xaxis_title="30-Day Session Count Segment",
-                                  yaxis_title="Avg Churn Probability (%)")
+                                  xaxis_title="Visits in the last 30 days",
+                                  yaxis_title="Average churn risk (%)")
             st.plotly_chart(bar_fig, use_container_width=True, key="ov_activity")
 
 
@@ -609,7 +579,7 @@ def tab_overview(df: pd.DataFrame, model, threshold: float, model_name: str):
 # TAB 2 — Customer Risk Profiler
 # ─────────────────────────────────────────────────────────────────────────────
 def tab_profiler(df: pd.DataFrame, model, threshold: float, model_name: str, explain_model=None):
-    st.markdown('<div class="hero-header"><div class="hero-title">Customer Risk Profiler</div><div class="hero-subtitle">Individual churn diagnosis, SHAP explanation, recommended actions and what-if simulator</div></div>', unsafe_allow_html=True)
+    st.markdown('<div class="hero-header"><div class="hero-title">Customer Risk Profiler</div><div class="hero-subtitle">A customer’s churn risk, the reasons behind it, the recommended action and a ready-to-send email</div></div>', unsafe_allow_html=True)
     st.markdown('<div class="fancy-divider"></div>', unsafe_allow_html=True)
 
     feature_cols = [c for c in df.columns if c != "target_churn"]
@@ -672,8 +642,8 @@ def tab_profiler(df: pd.DataFrame, model, threshold: float, model_name: str, exp
             val_disp = f"{val:.2f}" if isinstance(val, (int, float, np.floating)) else str(val)
             st.markdown(
                 f'<div style="display:flex;justify-content:space-between;padding:6px 0;'
-                f'border-bottom:1px solid rgba(255,255,255,0.05);">'
-                f'<span style="font-size:13px;color:#94a3b8;">{feat}</span>'
+                f'border-bottom:1px solid #e5e7eb;">'
+                f'<span style="font-size:14.5px;color:#4b5563;">{feat}</span>'
                 f'<span class="feat-pill">{val_disp}</span></div>',
                 unsafe_allow_html=True,
             )
@@ -681,26 +651,26 @@ def tab_profiler(df: pd.DataFrame, model, threshold: float, model_name: str, exp
         # True label badge
         if true_label is not None:
             outcome_colors = {
-                (1, 1): ("True Positive ✓", "#10b981", "Correctly identified churner"),
-                (0, 0): ("True Negative ✓", "#10b981", "Correctly identified retained"),
-                (1, 0): ("False Negative ✗", "#ef4444", "Missed churner — increase recall"),
-                (0, 1): ("False Positive ✗", "#f59e0b", "False alarm — wasted marketing"),
+                (1, 1): ("True Positive ✓", "#0f8b8d", "Correctly identified churner"),
+                (0, 0): ("True Negative ✓", "#0f8b8d", "Correctly identified retained"),
+                (1, 0): ("False Negative ✗", "#d64550", "Missed churner — increase recall"),
+                (0, 1): ("False Positive ✗", "#c98a12", "False alarm — wasted marketing"),
             }
             outcome_key = (pred, true_label)
             label_text, label_color, label_note = outcome_colors.get(
-                outcome_key, ("Unknown", "#64748b", ""))
+                outcome_key, ("Unknown", "#6b7280", ""))
             st.markdown(
                 f'<div style="margin-top:16px;padding:12px 16px;border-radius:10px;'
                 f'border:1px solid {label_color}40;background:{label_color}10;">'
-                f'<span style="color:{label_color};font-weight:700;font-size:13px;">'
+                f'<span style="color:{label_color};font-weight:700;font-size:14.5px;">'
                 f'📋 Actual Outcome: {"Churned" if true_label else "Retained"} → {label_text}</span>'
-                f'<div style="color:#64748b;font-size:11px;margin-top:4px;">{label_note}</div></div>',
+                f'<div style="color:#6b7280;font-size:14.5px;margin-top:4px;">{label_note}</div></div>',
                 unsafe_allow_html=True,
             )
 
     # ── SHAP Explanation ──
     st.markdown('<div class="fancy-divider"></div>', unsafe_allow_html=True)
-    st.markdown('<div class="section-header">🔍 Explainable AI — Why is this customer at risk?</div>', unsafe_allow_html=True)
+    st.markdown('<div class="section-header">Explainable AI — Why is this customer at risk?</div>', unsafe_allow_html=True)
 
     with st.spinner("Computing SHAP values…"):
         try:
@@ -721,17 +691,17 @@ def tab_profiler(df: pd.DataFrame, model, threshold: float, model_name: str, exp
                 st.markdown(f"""
                 <div class="insight-box">
                   <div class="insight-title">⚠️ Primary Risk Driver</div>
-                  <b style="color:#a78bfa;">{top_risk_feat}</b> = {row[top_risk_feat]:.3f}<br>
-                  <span style="font-size:12px;color:#94a3b8;">This feature is pushing this customer's churn
-                  probability <b style='color:#ef4444;'>upward</b> by {shap_row[top_pos_idx]:.3f} logit units.</span>
+                  <b style="color:#4c5c96;">{top_risk_feat}</b> = {row[top_risk_feat]:.3f}<br>
+                  <span style="font-size:14px;color:#4b5563;">This feature is pushing this customer's churn
+                  probability <b style='color:#d64550;'>upward</b> by {shap_row[top_pos_idx]:.3f} logit units.</span>
                 </div>""", unsafe_allow_html=True)
             with ic2:
                 st.markdown(f"""
                 <div class="prescription-box">
                   <div class="prescription-title">🛡️ Top Protective Factor</div>
-                  <b style="color:#34d399;">{top_prot_feat}</b> = {row[top_prot_feat]:.3f}<br>
-                  <span style="font-size:12px;color:#94a3b8;">This feature is counteracting churn risk,
-                  <b style='color:#10b981;'>reducing</b> probability by {abs(shap_row[top_neg_idx]):.3f} logit units.</span>
+                  <b style="color:#0f8b8d;">{top_prot_feat}</b> = {row[top_prot_feat]:.3f}<br>
+                  <span style="font-size:14px;color:#4b5563;">This feature is counteracting churn risk,
+                  <b style='color:#0f8b8d;'>reducing</b> probability by {abs(shap_row[top_neg_idx]):.3f} logit units.</span>
                 </div>""", unsafe_allow_html=True)
 
         except Exception as e:
@@ -739,7 +709,7 @@ def tab_profiler(df: pd.DataFrame, model, threshold: float, model_name: str, exp
 
     # ── Recommended retention actions (rule engine) ──
     st.markdown('<div class="fancy-divider"></div>', unsafe_allow_html=True)
-    st.markdown('<div class="section-header">💡 Recommended Retention Actions</div>', unsafe_allow_html=True)
+    st.markdown('<div class="section-header">Recommended Retention Actions</div>', unsafe_allow_html=True)
     shap_all = shap_matrix(explain_model)
     shap_cust = shap_all.loc[idx] if shap_all is not None else None
     ctx = rr.build_context(df[feature_cols])
@@ -747,12 +717,12 @@ def tab_profiler(df: pd.DataFrame, model, threshold: float, model_name: str, exp
     if prob < threshold:
         st.markdown(
             f'<div class="prescription-box"><div class="prescription-title">✅ No action needed</div>'
-            f'<span style="font-size:13px;color:#94a3b8;">Churn probability {prob*100:.1f}% is below the '
+            f'<span style="font-size:14.5px;color:#4b5563;">Churn probability {prob*100:.1f}% is below the '
             f'decision threshold ({threshold:.2f}). Keep monitoring — no retention budget required.</span></div>',
             unsafe_allow_html=True)
     else:
         st.markdown(
-            f'<p style="color:#64748b;font-size:13px;">Urgency: <b style="color:#f1f5f9;">'
+            f'<p style="color:#6b7280;font-size:14.5px;">Urgency: <b style="color:#1f2937;">'
             f'{rr.urgency(prob, threshold)}</b> · {len(recs)} rule(s) matched, strongest SHAP evidence first.</p>',
             unsafe_allow_html=True)
         for rank, rec in enumerate(recs, 1):
@@ -761,89 +731,73 @@ def tab_profiler(df: pd.DataFrame, model, threshold: float, model_name: str, exp
             st.markdown(f"""
             <div class="insight-box" style="margin-bottom:10px;">
               <div class="insight-title">{rank}. {rec['name']}{primary} <span class="info-chip">{rec['id']}</span></div>
-              <div style="font-size:13px;color:#f1f5f9;margin:4px 0;">➡️ <b>{rec['action']}</b></div>
-              <div style="font-size:12px;color:#94a3b8;">Why: {rec['reason']}{evidence}</div>
-              <div style="font-size:12px;color:#64748b;margin-top:4px;">Channel: {rec['channel']} · Cost: {rec['cost']}</div>
+              <div style="font-size:14.5px;color:#1f2937;margin:4px 0;">➡️ <b>{rec['action']}</b></div>
+              <div style="font-size:14px;color:#4b5563;">Why: {rec['reason']}{evidence}</div>
+              <div style="font-size:14px;color:#6b7280;margin-top:4px;">Channel: {rec['channel']} · Cost: {rec['cost']}</div>
             </div>""", unsafe_allow_html=True)
 
-    # ── What-If Simulator (simplified) ──
-    st.markdown('<div class="fancy-divider"></div>', unsafe_allow_html=True)
-    st.markdown('<div class="section-header">🎮 What-If Simulator</div>', unsafe_allow_html=True)
-    st.markdown('<p style="color:#64748b;font-size:13px;">See how the model\'s risk changes if the customer\'s '
-                'recent activity changes — for example, after the recommended action works.</p>',
-                unsafe_allow_html=True)
+    # ── Mock email for the primary recommendation (demo only: nothing is sent) ──
+    if prob >= threshold and recs:
+        render_email_mock(idx, recs[0])
 
-    cur_visits = float(row["session_count_month_lag0"])
-    cur_orders = float(row["purchase_count_month_lag0"])
 
-    # Behaviour change each rule's action aims for
-    preset = None
-    top_rule = recs[0]["id"] if (prob >= threshold and recs) else None
-    if top_rule in ("R1", "R2", "R7"):
-        target = max(2.0, round(float(row["session_count_month_lag1"]) or float(row["session_count_month_ma3"])))
-        preset = (target, cur_orders, f"customer returns with {target:.0f} visit(s) last month")
-    elif top_rule in ("R3", "R4"):
-        preset = (cur_visits, max(1.0, cur_orders), "customer places 1 order")
-    elif top_rule == "R5":
-        target = max(cur_visits, round(float(row["session_count_month_ma3"])))
-        preset = (target, cur_orders, f"visits recover to the 3-month average ({target:.0f})")
-    elif top_rule == "R6":
-        target = max(cur_orders, round(float(row["purchase_count_month_ma3"])))
-        preset = (cur_visits, target, f"orders recover to the 3-month average ({target:.0f})")
+EMAIL_TEMPLATES = {
+    "R1": ("An exclusive reward, just for you",
+           "Hi there,\n\nIt has been a while since your last visit, and as one of our most valued customers we would "
+           "love to welcome you back. We have added an exclusive loyalty reward to your account, ready for your next "
+           "order.\n\nA member of our customer team will also call you this week to make sure everything is "
+           "right for you.\n\nThank you for shopping with us."),
+    "R2": ("Still thinking about these?",
+           "Hi there,\n\nWe noticed you have not dropped by recently. The items you were looking at are still "
+           "available, and we have picked a few new arrivals we think you will like.\n\nCome and take a look "
+           "whenever you are ready."),
+    "R7": ("We miss you: here is a last-chance offer",
+           "Hi there,\n\nIt has been a few months since we last saw you. To welcome you back, here is a special "
+           "offer on your next order, valid for the next 14 days.\n\nWe hope to see you again soon."),
+    "R3": ("You left something in your cart",
+           "Hi there,\n\nThe items in your cart are still waiting for you. Complete your order in the next 48 "
+           "hours and we will cover the shipping.\n\nHappy shopping."),
+    "R4": ("A voucher just for you, valid for 7 days",
+           "Hi there,\n\nThanks for browsing with us recently. Here is a voucher for your next order. It expires in "
+           "7 days, so do not miss out.\n\nHappy shopping."),
+    "R5": ("Picked for you, plus bonus points",
+           "Hi there,\n\nWe have put together recommendations based on what you like, and added bonus loyalty "
+           "points to your account for your next visit.\n\nSee you soon."),
+    "R6": ("A bundle made for you",
+           "Hi there,\n\nBased on your past orders, we have prepared a bundle offer with items that go well "
+           "together, at a better price than buying them separately.\n\nTake a look before it ends."),
+    "R0": ("How are we doing?",
+           "Hi there,\n\nWe would love to hear how your shopping experience has been. Could you spare one minute "
+           "to tell us what we can do better? As a thank-you, we will send you our newsletter with offers picked "
+           "for you."),
+}
 
-    options = (["Recommended action works"] if preset else []) + ["Custom"]
-    scenario = st.radio("Scenario", options, horizontal=True, key=f"sim_mode_{idx}")
-    if scenario == "Recommended action works":
-        new_visits, new_orders, desc = preset
-        st.caption(f"Simulating: **{recs[0]['name']}** → {desc}.")
-    else:
-        w1, w2 = st.columns(2)
-        new_visits = w1.number_input("Visits last month", min_value=0.0, value=cur_visits,
-                                     step=1.0, key=f"sim_visits_{idx}")
-        new_orders = w2.number_input("Orders last month", min_value=0.0, value=cur_orders,
-                                     step=1.0, key=f"sim_orders_{idx}")
 
-    # Apply the change and keep the 3-month averages consistent (approximation)
-    sim_row = row.copy()
-    for feat, ma, new in [("session_count_month_lag0", "session_count_month_ma3", new_visits),
-                          ("purchase_count_month_lag0", "purchase_count_month_ma3", new_orders)]:
-        delta = new - float(row[feat])
-        sim_row[feat] = new
-        sim_row[ma] = max(0.0, float(row[ma]) + delta / 3)
-
-    X_sim = sim_row.values.reshape(1, -1)
-    sim_prob = float(model.predict_proba(X_sim)[0, 1])
-    sim_tier, sim_css, sim_emoji = risk_tier(sim_prob, threshold)
-    delta_prob = sim_prob - prob
-    delta_color = "#ef4444" if delta_prob > 0 else "#10b981"
-    delta_sign  = "+" if delta_prob > 0 else ""
-
-    sc1, sc2, sc3 = st.columns([1, 1, 2])
-    with sc1:
-        st.markdown(f"""<div class="kpi-card">
-        <div class="kpi-label">Original Risk</div>
-        <div class="kpi-value kpi-red">{prob*100:.1f}%</div>
-        </div>""", unsafe_allow_html=True)
-    with sc2:
-        st.markdown(f"""<div class="kpi-card">
-        <div class="kpi-label">Simulated Risk</div>
-        <div class="kpi-value" style="color:{delta_color};">{sim_prob*100:.1f}%</div>
-        </div>""", unsafe_allow_html=True)
-    with sc3:
-        rescued = sim_tier != tier and "High" in tier and "High" not in sim_tier
-        rescued_text = "🎉 Customer Rescued! Risk tier improved." if rescued else ""
-        st.markdown(f"""<div class="kpi-card" style="text-align:left;">
-        <div class="kpi-label">Intervention Impact</div>
-        <div style="font-size:1.6rem;font-weight:800;color:{delta_color};">
-            {delta_sign}{delta_prob*100:.1f}%
-        </div>
-        <div style="margin-top:8px;">
-            <span class="risk-badge {sim_css}">{sim_emoji} {sim_tier}</span>
-        </div>
-        <div style="font-size:13px;color:#10b981;margin-top:8px;">{rescued_text}</div>
-        </div>""", unsafe_allow_html=True)
-    st.caption("This shows how the model reacts to the change — not proof that a campaign will "
-               "produce it. The 3-month averages are adjusted approximately to stay consistent.")
+def render_email_mock(idx, rec):
+    """Draft a retention email for the primary rule and 'send' it (demonstration only)."""
+    st.markdown('<div class="section-header">Send the retention email</div>', unsafe_allow_html=True)
+    subj0, body0 = EMAIL_TEMPLATES.get(rec["id"], EMAIL_TEMPLATES["R0"])
+    cust = f"Customer #{int(idx):05d}"
+    st.markdown(f'<div class="email-meta"><span>To <b>{cust}</b> (email on file)</span>'
+                f'<span>Based on <b>{rec["id"]}: {rec["name"]}</b></span>'
+                f'<span>Suggested channel <b>{rec["channel"]}</b></span></div>', unsafe_allow_html=True)
+    subject = st.text_input("Subject", value=subj0, key=f"mail_subj_{idx}_{rec['id']}")
+    body = st.text_area("Message", value=body0, height=210, key=f"mail_body_{idx}_{rec['id']}")
+    sent = st.session_state.setdefault("sent_emails", [])
+    already = any(e["Customer"] == cust and e["Rule"] == rec["id"] for e in sent)
+    c1, c2 = st.columns([1, 3])
+    if c1.button("Send email", type="primary", key=f"mail_send_{idx}", disabled=already or not subject.strip()):
+        sent.append({"Time": pd.Timestamp.now().strftime("%d %b %Y, %H:%M"), "Customer": cust,
+                     "Rule": rec["id"], "Subject": subject.strip()})
+        st.rerun()
+    if already:
+        last = [e for e in sent if e["Customer"] == cust and e["Rule"] == rec["id"]][-1]
+        c2.success(f"Email sent to {cust} at {last['Time']}.")
+    st.caption("Demonstration only: no real email is sent. In a live system this button would pass the message "
+               "to the shop's email or marketing platform.")
+    if sent:
+        with st.expander(f"Emails sent this session ({len(sent)})"):
+            st.dataframe(pd.DataFrame(sent), hide_index=True, use_container_width=True)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -885,7 +839,7 @@ def tab_actions(df: pd.DataFrame, model, threshold: float, model_name: str, expl
                       .groupby(["Segment", "U"]).size().unstack(fill_value=0))
         seg = seg.loc[seg.sum(axis=1).sort_values().index]
         seg_fig = go.Figure()
-        for u, color in [("Urgent", "#ef4444"), ("Planned", "#f59e0b")]:
+        for u, color in [("Urgent", "#d64550"), ("Planned", "#c98a12")]:
             if u in seg.columns:
                 seg_fig.add_trace(go.Bar(y=seg.index, x=seg[u], name=u, orientation="h",
                                          marker_color=color, text=seg[u], textposition="inside"))
@@ -894,7 +848,7 @@ def tab_actions(df: pd.DataFrame, model, threshold: float, model_name: str, expl
         st.plotly_chart(seg_fig, use_container_width=True, key="act_segments")
 
     # ── Filters ──
-    st.markdown('<div class="section-header">🎯 Action List</div>', unsafe_allow_html=True)
+    st.markdown('<div class="section-header">Action List</div>', unsafe_allow_html=True)
     f1, f2, f3 = st.columns(3)
     urg_opts = ["Urgent (within 48 hours)", "Planned (next weekly campaign)"]
     sel_urg = f1.multiselect("Urgency", urg_opts, default=urg_opts, key="act_urg")
@@ -939,10 +893,10 @@ def tab_actions(df: pd.DataFrame, model, threshold: float, model_name: str, expl
         st.markdown(f"""
         <div class="insight-box" style="margin-top:8px;">
           <div class="insight-title">Customer #{cid:05d} · {r['Churn Probability']*100:.1f}% churn risk · {r['Urgency']}</div>
-          <div style="font-size:13px;color:#f1f5f9;margin:4px 0;">➡️ <b>{r['Recommended Action']}</b></div>
-          <div style="font-size:12px;color:#94a3b8;">Segment: {r['Segment']} · Why: {r['Reason']}</div>
-          <div style="font-size:12px;color:#94a3b8;">Top SHAP risk drivers: {drivers}</div>
-          <div style="font-size:12px;color:#64748b;margin-top:4px;">Channel: {r['Channel']} · Cost: {r['Cost Level']}
+          <div style="font-size:14.5px;color:#1f2937;margin:4px 0;">➡️ <b>{r['Recommended Action']}</b></div>
+          <div style="font-size:14px;color:#4b5563;">Segment: {r['Segment']} · Why: {r['Reason']}</div>
+          <div style="font-size:14px;color:#4b5563;">Top SHAP risk drivers: {drivers}</div>
+          <div style="font-size:14px;color:#6b7280;margin-top:4px;">Channel: {r['Channel']} · Cost: {r['Cost Level']}
           · Open the <b>🔎 Customer Risk Profiler</b> tab for the full explanation — this customer is already selected there.</div>
         </div>""", unsafe_allow_html=True)
     else:
@@ -956,7 +910,7 @@ def tab_actions(df: pd.DataFrame, model, threshold: float, model_name: str, expl
     # ── What drives each segment / risk tier ──
     shap_all = shap_matrix(explain_model)
     if shap_all is not None:
-        st.markdown('<div class="section-header">🧭 What Drives Each Group?</div>', unsafe_allow_html=True)
+        st.markdown('<div class="section-header">What Drives Each Group?</div>', unsafe_allow_html=True)
         group_by = st.radio("Group customers by", ["Retention segment", "Risk tier"],
                             horizontal=True, key="act_group_by")
         if group_by == "Retention segment":
@@ -969,7 +923,7 @@ def tab_actions(df: pd.DataFrame, model, threshold: float, model_name: str, expl
         heat_fig = go.Figure(go.Heatmap(
             z=heat.values, x=[rr.label(c) for c in heat.columns],
             y=[f"{g} ({n:,})" for g, n in zip(heat.index, table["Customers"])],
-            colorscale=[[0, "#10b981"], [0.5, "#1e293b"], [1, "#ef4444"]], zmid=0,
+            colorscale=[[0, "#0f8b8d"], [0.5, "#f8fafc"], [1, "#d64550"]], zmid=0,
             text=np.round(heat.values, 2), texttemplate="%{text}",
             hovertemplate="%{y}<br>%{x}<br>Average SHAP: %{z:.3f}<extra></extra>",
             colorbar=dict(title="Avg SHAP"),
@@ -1002,37 +956,121 @@ def tab_actions(df: pd.DataFrame, model, threshold: float, model_name: str, expl
 # ─────────────────────────────────────────────────────────────────────────────
 # TAB — Campaign Profit Planner (profit-based threshold choice)
 # ─────────────────────────────────────────────────────────────────────────────
+# ─────────────────────────────────────────────────────────────────────────────
+# Shared helpers for the redesigned Profit Planner and Model Health tabs
+# ─────────────────────────────────────────────────────────────────────────────
+STEP_CSS = """
+<style>
+.step-strip { display:flex; gap:12px; margin: 6px 0 18px; flex-wrap: wrap; }
+.step-chip { flex:1; min-width: 200px; background: var(--bg-card); border:1px solid var(--border);
+             border-radius: 12px; padding: 12px 16px; }
+.step-chip .num { display:inline-block; width:26px; height:26px; line-height:26px; text-align:center;
+                  border-radius:50%; background: var(--accent-blue); color:#fff !important;
+                  font-weight:700; font-size:14px; margin-right:8px; }
+.step-chip .ttl { font-weight:700; font-size:15px; }
+.step-chip .sub { display:block; color: var(--text-secondary) !important; font-size:14.5px; margin-top:6px; line-height:1.45; }
+.step-head { font-size:19px; font-weight:700; margin: 26px 0 4px; color: var(--text-primary) !important; }
+.step-head .num { display:inline-block; width:30px; height:30px; line-height:30px; text-align:center;
+                  border-radius:50%; background: var(--accent-blue); color:#fff !important;
+                  font-weight:700; font-size:15px; margin-right:10px; }
+.step-note { color: var(--text-secondary) !important; font-size:15px; margin: 0 0 12px 40px; }
+.answer-box { background: #e9f5f5; border:1px solid #bfe1e1; border-radius: 14px;
+              padding: 18px 22px; font-size:17px; line-height:1.6; margin-bottom: 14px; color: var(--text-primary) !important; }
+.answer-box b { color: var(--accent-green) !important; }
+.plain-note { color: var(--text-secondary) !important; font-size:14px; line-height:1.55; }
+.mini-kpi { background: var(--bg-card); border:1px solid var(--border); border-radius:12px; padding:14px 16px; height:100%; }
+.mini-kpi .lbl { font-size:14.5px; font-weight:600; color: var(--text-secondary) !important; }
+.mini-kpi .val { font-size:26px; font-weight:800; margin-top:4px; }
+.mini-kpi .hint { font-size:14px; color: var(--text-secondary) !important; margin-top:4px; line-height:1.4; }
+/* readable dropdowns and view switcher */
+[data-baseweb="select"] > div { background: var(--bg-card2) !important; border-color: #cfd8e3 !important; }
+[data-baseweb="select"] div, [data-baseweb="select"] input { color: var(--text-primary) !important; }
+[data-baseweb="popover"] li, [data-baseweb="menu"] li { color: #0f172a !important; }
+.react-aria-ComboBox [role="group"] { background: var(--bg-card2) !important; border: 1px solid #cfd8e3 !important; border-radius: 8px; }
+.react-aria-ComboBox input { color: var(--text-primary) !important; -webkit-text-fill-color: var(--text-primary) !important; font-size: 15px !important; }
+.react-aria-ComboBox button svg { color: var(--text-secondary) !important; }
+[data-testid="stButtonGroup"] button { color: var(--text-primary) !important; background: var(--bg-card2) !important;
+                                       border-color: #cfd8e3 !important; }
+[data-testid="stButtonGroup"] button[aria-checked="true"], [data-testid="stButtonGroup"] button[kind*="Active"] {
+    background: var(--accent-blue) !important; color: #fff !important; border-color: var(--accent-blue) !important; }
+[data-testid="stButtonGroup"] button p { color: var(--text-primary) !important; font-size: 15px; }
+[data-testid="stButtonGroup"] button[aria-checked="true"] p, [data-testid="stButtonGroup"] button[aria-checked="true"] span { color: #ffffff !important; }
+</style>
+"""
+
+PRESETS = {
+    "Custom (enter my own numbers)": None,
+    "Email voucher: RM 5 per customer, 10% stay": (5.0, 10, 100.0),
+    "Discount code: RM 10 per customer, 20% stay": (10.0, 20, 100.0),
+    "VIP phone call: RM 40 per customer, 40% stay": (40.0, 40, 300.0),
+}
+
+
+def mini_kpi(col, label, value, hint="", color="var(--text-primary)"):
+    col.markdown(f'<div class="mini-kpi"><div class="lbl">{label}</div>'
+                 f'<div class="val" style="color:{color} !important;">{value}</div>'
+                 f'<div class="hint">{hint}</div></div>', unsafe_allow_html=True)
+
+
+def step_head(n, title, note=""):
+    st.markdown(f'<div class="step-head"><span class="num">{n}</span>{title}</div>'
+                + (f'<div class="step-note">{note}</div>' if note else ''), unsafe_allow_html=True)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# TAB — Profit Planner (guided, three steps)
+# ─────────────────────────────────────────────────────────────────────────────
 def tab_planner(df: pd.DataFrame, model, threshold: float, model_name: str):
-    st.markdown('<div class="hero-header"><div class="hero-title">Campaign Profit Planner</div><div class="hero-subtitle">How many customers should we contact to make the most money?</div></div>', unsafe_allow_html=True)
+    st.markdown(STEP_CSS, unsafe_allow_html=True)
+    st.markdown('<div class="hero-header"><div class="hero-title">Campaign Profit Planner</div>'
+                '<div class="hero-subtitle">Find out how many at-risk customers to contact so that a retention '
+                'campaign makes the most money</div></div>', unsafe_allow_html=True)
     st.markdown('<div class="fancy-divider"></div>', unsafe_allow_html=True)
 
     if "target_churn" not in df.columns:
         st.info("The planner needs the known outcomes of the test month (target_churn).")
         return
 
-    st.markdown('<p style="color:#94a3b8;font-size:14px;">Answer three questions about your retention offer. '
-                'The planner tries every possible cut-off and tells you how many customers to contact.</p>',
-                unsafe_allow_html=True)
+    st.markdown("""<div class="step-strip">
+      <div class="step-chip"><span class="num">1</span><span class="ttl">Describe your offer</span>
+        <span class="sub">What it costs, how often it works, and what a kept customer is worth.</span></div>
+      <div class="step-chip"><span class="num">2</span><span class="ttl">Read the recommendation</span>
+        <span class="sub">How many customers to contact, what it will cost and the expected profit.</span></div>
+      <div class="step-chip"><span class="num">3</span><span class="ttl">Apply it</span>
+        <span class="sub">One click uses the recommended cut-off in every tab, including the Action List.</span></div>
+    </div>""", unsafe_allow_html=True)
 
-    # ── Three simple questions ──
-    q1, q2, q3 = st.columns(3)
-    cost = q1.number_input("1️⃣ How much does one offer cost? (RM)", min_value=0.0, value=10.0, step=1.0,
-                           help="Voucher, discount, SMS/email and staff time for one customer.")
-    stay_out_of_10 = q2.slider("2️⃣ Out of 10 churners you contact, how many will stay?", 0, 10, 2,
-                               help="Your expected success rate. 2 out of 10 = 20%.")
-    value_each = q3.number_input("3️⃣ How much is one kept customer worth? (RM)", min_value=0.0, value=100.0, step=10.0,
-                                 help="Profit you keep when a customer who was about to leave stays.")
-    success = stay_out_of_10 / 10
+    # ── Step 1: inputs ──
+    st.session_state.setdefault("plan_cost", 10.0)
+    st.session_state.setdefault("plan_success", 20)
+    st.session_state.setdefault("plan_value", 100.0)
 
-    with st.expander("⚙️ Advanced options"):
-        use_own_value = st.checkbox("Use each customer's own value from the data instead of one fixed amount",
-                                    value=False, key="plan_own_value",
-                                    help="Uses each customer's 3-month average customer value (customer_value_month_ma3).")
+    def _preset():
+        p = PRESETS.get(st.session_state["plan_preset"])
+        if p:
+            st.session_state["plan_cost"], st.session_state["plan_success"], st.session_state["plan_value"] = p
+
+    step_head(1, "Describe your retention offer",
+              "Not sure? Pick an example campaign first, then adjust the numbers.")
+    st.selectbox("Example campaign", list(PRESETS), key="plan_preset", on_change=_preset)
+    c1, c2, c3 = st.columns(3)
+    cost = c1.number_input("Cost of one offer (RM)", min_value=0.0, step=1.0, key="plan_cost",
+                           help="Everything you spend on one customer: voucher value, SMS or email cost and staff time.")
+    c1.caption("Voucher value + SMS/email + staff time for one customer.")
+    success_pct = c2.slider("Success rate (%)", 0, 100, step=5, key="plan_success",
+                            help="Of the contacted customers who were really about to leave, the share who stay because of the offer.")
+    c2.caption(f"If you reach 10 customers who were about to leave, **{success_pct / 10:g}** of them stay.")
+    value_each = c3.number_input("Value of one kept customer (RM)", min_value=0.0, step=10.0, key="plan_value",
+                                 help="The profit the business keeps when a customer who was about to leave stays.")
+    c3.caption("Profit you keep from a customer who stays.")
+    success = success_pct / 100
+
+    with st.expander("Advanced: use each customer's own value from the data"):
+        use_own_value = st.checkbox("Use each customer's 3-month average customer value instead of one fixed amount",
+                                    value=False, key="plan_own_value")
         rate = st.number_input("Conversion rate: 1 dataset money unit = ? RM", min_value=0.0,
                                value=USD_TO_MYR, step=0.01, key="plan_rate",
-                               help="The dataset's money values are assumed to be in US dollars. "
-                                    "Update this to the current USD → MYR rate, or set 1.0 to keep the dataset's own units.")
-        st.caption("Only used when each customer's own value is selected.")
+                               help="The dataset's money values are assumed to be in US dollars.")
     values = (df["customer_value_month_ma3"].clip(lower=0).values * rate if use_own_value
               else np.full(len(df), value_each))
 
@@ -1041,71 +1079,331 @@ def tab_planner(df: pd.DataFrame, model, threshold: float, model_name: str):
     curve = bt.profit_curve(probs, y_true, values, cost, success)
     best = curve.loc[curve["Net Profit"].idxmax()]
     current = bt.profit_at(probs, y_true, values, cost, success, threshold)
-
-    # ── The answer ──
     best_t = float(best["Threshold"])
+
+    # ── Step 2: the answer ──
+    step_head(2, "The recommendation")
     if best["Net Profit"] <= 0:
-        st.markdown(f"""<div class="insight-box" style="border-color:#ef4444;">
-          <div class="insight-title" style="color:#ef4444 !important;">❌ Not worth running</div>
-          <div style="font-size:15px;color:#f1f5f9;">With these numbers, every option loses money — the offer costs more than
-          the customers it is expected to keep. Make the offer cheaper, or increase its success rate.</div>
-        </div>""", unsafe_allow_html=True)
+        st.markdown("""<div class="insight-box" style="border-color:#d64550;">
+          <div class="insight-title" style="color:#d64550 !important;">Not worth running</div>
+          <div style="font-size:15px;">With these numbers every option loses money: the offer costs more than the
+          customers it is expected to keep. Make the offer cheaper, raise its success rate, or target only
+          high-value customers.</div></div>""", unsafe_allow_html=True)
         return
 
-    gain_vs_now = best["Net Profit"] - current["Net Profit"]
-    compare = ("This is the threshold you are already using." if abs(best_t - threshold) < 0.005 else
-               f"That is <b>RM {gain_vs_now:,.0f} more</b> than your current threshold ({threshold:.2f}).")
-    st.markdown(f"""<div class="prescription-box">
-      <div class="prescription-title">✅ Recommendation</div>
-      <div style="font-size:16px;color:#f1f5f9;line-height:1.6;">
-        Contact the <b>{int(best['Customers Contacted']):,} customers</b> whose churn risk is above
-        <b>{best_t*100:.0f}%</b>.<br>Expected profit: <b>RM {best['Net Profit']:,.0f}</b>. {compare}
-      </div>
-    </div>""", unsafe_allow_html=True)
+    n_contact = int(best["Customers Contacted"])
+    share = n_contact / len(df) * 100
+    st.markdown(f"""<div class="answer-box">
+      Contact the <b>{n_contact:,} customers</b> whose churn risk is <b>{best_t * 100:.0f}% or higher</b>
+      ({share:.0f}% of your {len(df):,} customers). This is expected to make a profit of
+      <b>RM {best['Net Profit']:,.0f}</b>.</div>""", unsafe_allow_html=True)
 
+    k1, k2, k3, k4 = st.columns(4)
+    mini_kpi(k1, "Customers to contact", f"{n_contact:,}", f"Churn risk of {best_t * 100:.0f}% or more")
+    mini_kpi(k2, "Campaign cost", f"RM {best['Campaign Cost']:,.0f}", f"{n_contact:,} × RM {cost:,.2f}", "var(--accent-red)")
+    mini_kpi(k3, "Customers kept", f"{best['Expected Customers Saved']:,.0f}",
+             f"Worth RM {best['Retained Value']:,.0f}", "var(--accent-blue)")
+    mini_kpi(k4, "Expected profit", f"RM {best['Net Profit']:,.0f}", "Money kept minus campaign cost", "var(--accent-green)")
+
+    st.write("")
+    left, right = st.columns([1.05, 1])
+    with left:
+        st.markdown("**Recommended vs your current setting**")
+        same = abs(best_t - threshold) < 0.005
+        comp = pd.DataFrame({
+            "": ["Contact customers with risk of", "Customers contacted", "Customers kept",
+                 "Campaign cost", "Expected profit"],
+            f"Current ({threshold * 100:.0f}%)": [f"{threshold * 100:.0f}% or more", f"{current['Customers Contacted']:,}",
+                                                  f"{current['Expected Customers Saved']:,.0f}",
+                                                  f"RM {current['Campaign Cost']:,.0f}", f"RM {current['Net Profit']:,.0f}"],
+            f"Recommended ({best_t * 100:.0f}%)": [f"{best_t * 100:.0f}% or more", f"{n_contact:,}",
+                                                    f"{best['Expected Customers Saved']:,.0f}",
+                                                    f"RM {best['Campaign Cost']:,.0f}", f"RM {best['Net Profit']:,.0f}"],
+        })
+        st.dataframe(comp, hide_index=True, use_container_width=True)
+        gain = best["Net Profit"] - current["Net Profit"]
+        st.markdown(f'<div class="plain-note">' + (
+            "Your current setting is already the most profitable one." if same else
+            f"Switching to the recommended setting earns about <b>RM {gain:,.0f} more</b>.") + '</div>',
+            unsafe_allow_html=True)
+    with right:
+        st.markdown("**Where the profit comes from**")
+        wf = go.Figure(go.Waterfall(
+            orientation="v", measure=["relative", "relative", "total"],
+            x=["Money kept", "Campaign cost", "Profit"],
+            y=[best["Retained Value"], -best["Campaign Cost"], 0],
+            text=[f"+RM {best['Retained Value']:,.0f}", f"−RM {best['Campaign Cost']:,.0f}", f"RM {best['Net Profit']:,.0f}"],
+            textposition="outside", textfont=dict(size=13),
+            increasing=dict(marker=dict(color="#172033")), decreasing=dict(marker=dict(color="#d64550")),
+            totals=dict(marker=dict(color="#0f8b8d")), connector=dict(line=dict(color="#6b7280", width=1)),
+        ))
+        wf.update_layout(**PLOTLY_LAYOUT, height=290, showlegend=False, yaxis_title="RM",
+                         yaxis=dict(range=[0, best["Retained Value"] * 1.2]))
+        st.plotly_chart(wf, use_container_width=True, key="plan_waterfall")
+
+    # ── Step 3: apply ──
+    step_head(3, "Apply the recommendation",
+              "This changes the decision threshold in the sidebar, so the Overview, Action List and Customer "
+              "Profiler all use the recommended cut-off.")
     def _apply():
         st.session_state["threshold"] = best_t
-    st.button(f"Use {best_t:.2f} as the threshold everywhere", on_click=_apply,
-              disabled=abs(best_t - threshold) < 0.005, key="plan_apply")
+    if same:
+        st.success(f"Already applied: every tab uses {best_t * 100:.0f}% as the cut-off.")
+    else:
+        st.button(f"Use {best_t * 100:.0f}% as the cut-off in every tab", on_click=_apply,
+                  type="primary", key="plan_apply")
 
-    # ── Simple breakdown ──
-    st.markdown('<div class="section-header">How the profit is worked out</div>', unsafe_allow_html=True)
-    wasted = int(best["Customers Contacted"] - best["Churners Reached"])
-    breakdown = pd.DataFrame({
-        "Step": ["Customers contacted",
-                 "…of whom would really have left",
-                 "Money spent on offers",
-                 "Customers kept by the offer",
-                 "Money kept",
-                 "Profit"],
-        "Number": [f"{int(best['Customers Contacted']):,}",
-                   f"{int(best['Churners Reached']):,}  (the other {wasted:,} would have stayed anyway)",
-                   f"− RM {best['Campaign Cost']:,.0f}  ({int(best['Customers Contacted']):,} × RM {cost:,.2f})",
-                   f"{best['Expected Customers Saved']:,.0f}  ({stay_out_of_10} out of every 10 who would have left)",
-                   f"+ RM {best['Retained Value']:,.0f}",
-                   f"= RM {best['Net Profit']:,.0f}"],
-    })
-    st.dataframe(breakdown, hide_index=True, use_container_width=True)
+    # ── Extra detail, hidden by default ──
+    with st.expander("See the profit at every possible cut-off"):
+        pf = go.Figure()
+        pf.add_trace(go.Scatter(x=curve["Threshold"] * 100, y=curve["Net Profit"], mode="lines",
+                                line=dict(color="#172033", width=3),
+                                hovertemplate="Contact if risk ≥ %{x:.0f}%<br>Profit RM %{y:,.0f}<extra></extra>"))
+        pf.add_hline(y=0, line_color="#6b7280", line_width=1)
+        pf.add_vline(x=best_t * 100, line_color="#0f8b8d", line_dash="dash",
+                     annotation_text=f"Recommended {best_t * 100:.0f}%", annotation_font_color="#0f8b8d")
+        if not same:
+            pf.add_vline(x=threshold * 100, line_color="#c98a12", line_dash="dot",
+                         annotation_text=f"Current {threshold * 100:.0f}%", annotation_font_color="#c98a12",
+                         annotation_position="bottom right")
+        pf.update_layout(**PLOTLY_LAYOUT, height=320, showlegend=False,
+                         xaxis_title="Contact customers with a churn risk of at least … (%)", yaxis_title="Profit (RM)")
+        st.plotly_chart(pf, use_container_width=True, key="plan_curve")
+        st.caption("A low cut-off contacts many customers, so money is wasted on customers who would have stayed. "
+                   "A high cut-off contacts few, so many churners are missed. The best point is in between.")
+    with st.expander("How is this calculated?"):
+        wasted = n_contact - int(best["Churners Reached"])
+        st.markdown(f"""
+- The planner replays the **test month**, where it is known which customers really left.
+- Every contacted customer costs **RM {cost:,.2f}**.
+- Of the {n_contact:,} customers contacted, **{int(best['Churners Reached']):,}** were really about to leave;
+  the other {wasted:,} would have stayed anyway, so their offer is wasted.
+- The offer keeps **{success_pct}%** of those who were about to leave: {best['Expected Customers Saved']:,.0f} customers,
+  worth RM {best['Retained Value']:,.0f}.
+- **Profit = money kept − campaign cost.** The planner tries every cut-off from 5% to 95% and picks the highest profit.
 
-    # ── Profit curve ──
-    st.markdown('<div class="section-header">Profit at every threshold</div>', unsafe_allow_html=True)
-    pf = go.Figure()
-    pf.add_trace(go.Scatter(x=curve["Threshold"], y=curve["Net Profit"], mode="lines",
-                            line=dict(color="#3b82f6", width=3),
-                            hovertemplate="Contact if risk ≥ %{x:.2f}<br>Profit RM %{y:,.0f}<extra></extra>"))
-    pf.add_hline(y=0, line_color="#64748b", line_width=1)
-    pf.add_vline(x=best_t, line_color="#10b981", line_dash="dash",
-                 annotation_text=f"Best {best_t:.2f}", annotation_font_color="#10b981")
-    pf.add_vline(x=threshold, line_color="#f59e0b", line_dash="dot",
-                 annotation_text=f"Current {threshold:.2f}", annotation_font_color="#f59e0b",
-                 annotation_position="bottom right")
-    pf.update_layout(**PLOTLY_LAYOUT, height=320, showlegend=False,
-                     xaxis_title="Threshold (left = contact more customers, right = contact fewer)",
-                     yaxis_title="Profit (RM)")
-    st.plotly_chart(pf, use_container_width=True, key="plan_curve")
-    st.caption("Too far left: offers are wasted on customers who would have stayed. Too far right: churners are "
-               "missed. The best point is in between. Figures replay the test month, where the real outcomes are "
-               "known; they are estimates, not guarantees.")
+These are estimates based on past data, not guarantees.""")
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# TAB — Model Health (one view at a time)
+# ─────────────────────────────────────────────────────────────────────────────
+def _roc_points(y, p):
+    from sklearn.metrics import roc_curve
+    fpr, tpr, _ = roc_curve(y, p)
+    return fpr, tpr
+
+
+def tab_model_health(df: pd.DataFrame, models: dict, threshold: float):
+    st.markdown(STEP_CSS, unsafe_allow_html=True)
+    st.markdown('<div class="hero-header"><div class="hero-title">Model Health</div>'
+                '<div class="hero-subtitle">How well does the churn model work, and how does it compare with the '
+                'alternatives?</div></div>', unsafe_allow_html=True)
+    st.markdown('<div class="fancy-divider"></div>', unsafe_allow_html=True)
+
+    results = load_results()
+    if results is None:
+        st.warning("model_results.csv not found. Run the notebook (Step 13) to generate it.")
+        return
+    results = results.sort_values("ROC-AUC", ascending=False)
+    robust = pd.read_csv(ROBUSTNESS_CSV, index_col=0) if os.path.exists(ROBUSTNESS_CSV) else None
+    boot = pd.read_csv(BOOTSTRAP_CSV, index_col=0) if os.path.exists(BOOTSTRAP_CSV) else None
+    has_y = "target_churn" in df.columns
+    y_true = df["target_churn"].values if has_y else None
+
+    view = st.segmented_control("View", ["Inspect one model", "Compare all models", "What drives the predictions"],
+                                default="Inspect one model", key="mh_view", label_visibility="collapsed") \
+        or "Inspect one model"
+
+    # ── View 1: one model ──
+    if view == "Inspect one model":
+        names = list(results.index)
+        label = {n: (f"{n}  (deployed)" if n == DEPLOYED_NAME else n) for n in names}
+        name = st.selectbox("Choose a model", names, index=names.index(DEPLOYED_NAME) if DEPLOYED_NAME in names else 0,
+                            format_func=lambda n: label[n], key="mh_model")
+        r = results.loc[name]
+        live = has_y and name in models
+        if live:
+            from sklearn.metrics import confusion_matrix as _cm, roc_auc_score as _auc
+            probs = score_customers(models[name], name)
+            tn, fp, fn, tp = _cm(y_true, (probs >= threshold).astype(int)).ravel()
+            t_used, auc = threshold, _auc(y_true, probs)
+        else:
+            tn, fp, fn, tp = int(r["TN"]), int(r["FP"]), int(r["FN"]), int(r["TP"])
+            t_used, auc, probs = 0.50, float(r["ROC-AUC"]), None
+        n = tn + fp + fn + tp
+        prec = tp / (tp + fp) if tp + fp else 0
+        rec = tp / (tp + fn) if tp + fn else 0
+        f1 = 2 * prec * rec / (prec + rec) if prec + rec else 0
+        acc = (tp + tn) / n
+        st.caption(f"Results on the test month ({n:,} customers) at a cut-off of {t_used * 100:.0f}%."
+                   + ("" if live else " This model is not loaded in the dashboard, so the cut-off is fixed at 50%."))
+
+        k = st.columns(5)
+        mini_kpi(k[0], "ROC-AUC", f"{auc:.3f}", "How well it ranks risky customers (1.0 = perfect)", "var(--accent-amber)")
+        mini_kpi(k[1], "Precision", f"{prec * 100:.1f}%", "Flagged customers who really left", "var(--accent-blue)")
+        mini_kpi(k[2], "Recall", f"{rec * 100:.1f}%", "Leavers the model caught", "var(--accent-green)")
+        mini_kpi(k[3], "F1-score", f"{f1 * 100:.1f}%", "Balance of precision and recall")
+        mini_kpi(k[4], "Accuracy", f"{acc * 100:.1f}%", "All correct predictions")
+
+        st.write("")
+        a, b = st.columns([1, 1.15])
+        with a:
+            st.markdown("**Predictions vs what really happened**")
+            st.plotly_chart(confusion_matrix_fig(tn, fp, fn, tp, ""), use_container_width=True, key="mh_cm")
+            st.markdown(f'<div class="plain-note">Of the <b>{tp + fp:,}</b> customers flagged as at risk, '
+                        f'<b>{tp:,}</b> really left. The model missed <b>{fn:,}</b> leavers and raised '
+                        f'<b>{fp:,}</b> false alarms.</div>', unsafe_allow_html=True)
+        with b:
+            if live:
+                chart = st.selectbox("Chart", ["Risk scores of leavers vs stayers", "ROC curve"], key="mh_chart")
+                fig = go.Figure()
+                if chart == "ROC curve":
+                    fpr, tpr = _roc_points(y_true, probs)
+                    fig.add_trace(go.Scatter(x=fpr, y=tpr, mode="lines", line=dict(color="#172033", width=3),
+                                             name=f"{name} (AUC {auc:.3f})"))
+                    fig.add_trace(go.Scatter(x=[0, 1], y=[0, 1], mode="lines", line=dict(color="#6b7280", dash="dash"),
+                                             name="Random guess"))
+                    fig.update_layout(**PLOTLY_LAYOUT, height=330, xaxis_title="False alarm rate",
+                                      yaxis_title="Leavers caught (recall)",
+                                      legend=dict(orientation="h", y=-0.25, font=dict(color="#374151", size=12)))
+                    note = "The further the curve bends towards the top-left corner, the better the model."
+                else:
+                    fig.add_trace(go.Histogram(x=probs[y_true == 0] * 100, name="Really stayed",
+                                               marker_color="rgba(15,139,141,0.6)", xbins=dict(size=2.5)))
+                    fig.add_trace(go.Histogram(x=probs[y_true == 1] * 100, name="Really left",
+                                               marker_color="rgba(214,69,80,0.6)", xbins=dict(size=2.5)))
+                    fig.add_vline(x=threshold * 100, line_color="#c98a12", line_width=1.5,
+                                  annotation_text=f"Cut-off {threshold * 100:.0f}%", annotation_font_color="#c98a12")
+                    fig.update_layout(**PLOTLY_LAYOUT, barmode="overlay", height=330,
+                                      xaxis_title="Predicted churn risk (%)", yaxis_title="Customers",
+                                      legend=dict(orientation="h", y=-0.25, font=dict(color="#374151", size=12)))
+                    note = ("A good model gives leavers (red) high scores and stayers (green) low scores. "
+                            "Move the cut-off in the sidebar to see the trade-off.")
+                st.plotly_chart(fig, use_container_width=True, key="mh_chart_fig")
+                st.markdown(f'<div class="plain-note">{note}</div>', unsafe_allow_html=True)
+            else:
+                st.markdown('<div class="mini-kpi"><div class="lbl">Chart not available</div><div class="hint">'
+                            'Risk-score charts are shown for the models loaded in the dashboard: '
+                            + ", ".join(models) + '.</div></div>', unsafe_allow_html=True)
+
+        st.markdown("**Is this result reliable?**")
+        rows = []
+        if robust is not None and name in robust.index:
+            rr_ = robust.loc[name]
+            rows.append(["Tested on a second month", f"ROC-AUC {rr_.iloc[1]:.3f} (rank {int(rr_.iloc[3])} of {len(robust)})",
+                         "A similar score on another month means the result is not a one-off."])
+        if boot is not None and name in boot.index:
+            bb = boot.loc[name]
+            rows.append(["95% confidence interval", f"{bb['95% CI low']:.3f} to {bb['95% CI high']:.3f}",
+                         "The likely range of the true ROC-AUC."])
+            if name != DEPLOYED_NAME:
+                sig = str(bb["Significant?"]).lower() == "yes"
+                rows.append([f"Different from {DEPLOYED_NAME}?",
+                             ("Yes, " if sig else "No, ") + f"by {bb.iloc[3]:+.4f}",
+                             "Yes means the gap is real, not chance." if sig else "The gap could be due to chance."])
+        if rows:
+            st.dataframe(pd.DataFrame(rows, columns=["Check", "Result", "What it means"]),
+                         hide_index=True, use_container_width=True)
+
+    # ── View 2: compare models ──
+    elif view == "Compare all models":
+        what = st.selectbox("Comparison", ["Ranking table", "Metrics chart", "ROC curves",
+                                           "Robustness: two test months", "Statistical significance"], key="mh_compare")
+        bdf = results.reset_index().rename(columns={results.index.name or "index": "Model"})
+        if what == "Ranking table":
+            cols = [c for c in ["Rank", "Model", "Group", "ROC-AUC", "Precision", "Recall", "F1-Score", "Accuracy"] if c in bdf]
+            st.dataframe(bdf[cols].style.apply(lambda row: ["font-weight:700; background-color:rgba(15,139,141,.15)"
+                                                            if row["Model"] == DEPLOYED_NAME else "" for _ in row], axis=1)
+                         .format({c: "{:.3f}" for c in ["ROC-AUC", "Precision", "Recall", "F1-Score", "Accuracy"] if c in bdf}),
+                         hide_index=True, use_container_width=True)
+            st.caption("Ranked by ROC-AUC. Precision, recall, F1 and accuracy are at a 50% cut-off. The highlighted row "
+                       "is the deployed model. About 63% of test customers churned, so predicting 'churn' for everyone "
+                       "would already give 63% accuracy.")
+        elif what == "Metrics chart":
+            metric = st.selectbox("Metric", ["ROC-AUC", "Precision", "Recall", "F1-Score", "Accuracy"], key="mh_metric")
+            s = bdf.sort_values(metric)
+            fig = go.Figure(go.Bar(x=s[metric], y=s["Model"], orientation="h",
+                                   marker_color=["#0f8b8d" if m == DEPLOYED_NAME else "#172033" for m in s["Model"]],
+                                   text=s[metric].map(lambda v: f"{v:.3f}"), textposition="outside"))
+            lo = max(0.0, float(s[metric].min()) - 0.05)
+            fig.update_layout(**PLOTLY_LAYOUT, height=60 + 42 * len(s), xaxis=dict(range=[lo, 1.0], title=metric))
+            st.plotly_chart(fig, use_container_width=True, key="mh_metric_fig")
+            st.caption("Green = deployed model.")
+        elif what == "ROC curves":
+            if not has_y:
+                st.info("Needs the known outcomes of the test month.")
+            else:
+                fig = go.Figure()
+                palette = ["#0f8b8d", "#172033", "#c98a12", "#4c5c96"]
+                from sklearn.metrics import roc_auc_score as _auc
+                for i, (nm, m) in enumerate(models.items()):
+                    p = score_customers(m, nm)
+                    fpr, tpr = _roc_points(y_true, p)
+                    fig.add_trace(go.Scatter(x=fpr, y=tpr, mode="lines", name=f"{nm} (AUC {_auc(y_true, p):.3f})",
+                                             line=dict(color=palette[i % 4], width=3 if nm == DEPLOYED_NAME else 2)))
+                fig.add_trace(go.Scatter(x=[0, 1], y=[0, 1], mode="lines", name="Random guess",
+                                         line=dict(color="#6b7280", dash="dash")))
+                fig.update_layout(**PLOTLY_LAYOUT, height=420, xaxis_title="False alarm rate",
+                                  yaxis_title="Leavers caught (recall)", legend=dict(orientation="h", y=-0.2, font=dict(color="#374151", size=12)))
+                st.plotly_chart(fig, use_container_width=True, key="mh_roc_all")
+                st.caption("Models loaded in the dashboard. The curves almost overlap: the ensembles rank customers "
+                           "about equally well.")
+        elif what == "Robustness: two test months":
+            if robust is None:
+                st.info("robustness_check.csv not found.")
+            else:
+                rb = robust.sort_values(robust.columns[0])
+                fig = go.Figure()
+                fig.add_trace(go.Bar(y=rb.index, x=rb.iloc[:, 0], orientation="h", name="Test month 1 (newest)",
+                                     marker_color="#6b7280"))
+                fig.add_trace(go.Bar(y=rb.index, x=rb.iloc[:, 1], orientation="h", name="Test month 2",
+                                     marker_color="#172033"))
+                fig.update_layout(**PLOTLY_LAYOUT, barmode="group", height=80 + 50 * len(rb),
+                                  xaxis=dict(range=[0.75, 0.93], title="ROC-AUC"), legend=dict(orientation="h", y=-0.12, font=dict(color="#374151", size=12)))
+                st.plotly_chart(fig, use_container_width=True, key="mh_robust")
+                st.caption("Each model was trained again on older months and tested on a second month. LightGBM ranked "
+                           "first both times, so the result is not a one-month accident.")
+        else:
+            if boot is None:
+                st.info("bootstrap_ci.csv not found.")
+            else:
+                ci = boot.sort_values("ROC-AUC")
+                fig = go.Figure(go.Scatter(
+                    x=ci["ROC-AUC"], y=ci.index, mode="markers",
+                    marker=dict(size=11, color=["#0f8b8d" if m == DEPLOYED_NAME else "#172033" for m in ci.index]),
+                    error_x=dict(type="data", symmetric=False, array=ci["95% CI high"] - ci["ROC-AUC"],
+                                 arrayminus=ci["ROC-AUC"] - ci["95% CI low"], color="#4b5563"),
+                    hovertemplate="%{y}: %{x:.4f}<extra></extra>"))
+                fig.update_layout(**PLOTLY_LAYOUT, height=60 + 42 * len(ci), xaxis_title="ROC-AUC with 95% confidence interval")
+                st.plotly_chart(fig, use_container_width=True, key="mh_ci")
+                tbl = boot[["ROC-AUC", boot.columns[3], "Significant?"]].rename(
+                    columns={boot.columns[3]: f"Difference vs {DEPLOYED_NAME}", "Significant?": "Real difference?"})
+                st.dataframe(tbl, use_container_width=True)
+                st.caption("Paired bootstrap: the test customers were resampled 1,000 times and every model was scored on "
+                           "the same resamples. 'Real difference? yes' means the gap to LightGBM is unlikely to be chance.")
+
+    # ── View 3: SHAP ──
+    else:
+        which = st.selectbox("Chart", ["Most important factors", "Direction of each factor"], key="mh_shap")
+        path = os.path.join(BASE_DIR, "shap_bar_plot.png" if which == "Most important factors" else "shap_dot_plot.png")
+        c1, c2 = st.columns([1.3, 1])
+        if os.path.exists(path):
+            c1.image(path, use_container_width=True)
+        c2.markdown("**How to read it**")
+        c2.markdown('<div class="plain-note">' + (
+            "Longer bars mean the factor changes the predicted risk more, on average, across customers."
+            if which == "Most important factors" else
+            "Each dot is a customer. Red = high value, blue = low value. Dots to the right raise the churn risk; "
+            "dots to the left lower it.") + '</div>', unsafe_allow_html=True)
+        summary = load_shap_summary()
+        if summary is not None:
+            c2.markdown("**Top three factors**")
+            for i, (feat, r) in enumerate(summary.head(3).iterrows(), 1):
+                corr = float(r["direction_corr"])
+                effect = ("higher values raise the risk" if corr > 0.1 else
+                          "higher values lower the risk" if corr < -0.1 else "the effect is mixed")
+                c2.markdown(f'<div class="plain-note">{i}. <b>{feat}</b>: {effect}.</div>', unsafe_allow_html=True)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1126,7 +1424,7 @@ def tab_batch(df: pd.DataFrame, model, threshold: float, explain_model=None):
     st.markdown('<div class="fancy-divider"></div>', unsafe_allow_html=True)
 
     feature_cols = [c for c in df.columns if c != "target_churn"]
-    st.markdown(f'<p style="color:#94a3b8;font-size:13px;">The file must be a CSV with the model\'s '
+    st.markdown(f'<p style="color:#4b5563;font-size:14.5px;">The file must be a CSV with the model\'s '
                 f'<b>{len(feature_cols)} feature columns</b> (extra columns are ignored). Add a '
                 f'<code>customer_id</code> column to keep your own IDs. Blank values are filled with the '
                 f'training medians.</p>', unsafe_allow_html=True)
@@ -1230,7 +1528,7 @@ stop buying next month** ("churn"). It then explains **why**, and suggests **wha
 
 ### Limitations
 * The model learns from past behaviour; it cannot see outside events (a competitor's sale, delivery problems).
-* The what-if simulator and the profit planner show how the model reacts to assumptions — not guaranteed results.
+* The profit planner shows how the model reacts to assumptions — not guaranteed results. The email button in the Customer Profiler is a demonstration and does not send real emails.
 * The model was tested on one platform's data (REES46); it should be re-trained before use on another shop.
 """)
 
@@ -1238,177 +1536,6 @@ stop buying next month** ("churn"). It then explains **why**, and suggests **wha
 # ─────────────────────────────────────────────────────────────────────────────
 # TAB 3 — Model Health & Benchmarks
 # ─────────────────────────────────────────────────────────────────────────────
-def tab_model_health(df: pd.DataFrame, models: dict, threshold: float):
-    st.markdown('<div class="hero-header"><div class="hero-title">Model Health & Diagnostics</div><div class="hero-subtitle">Live threshold explorer, benchmarking results, confusion matrices and SHAP global insights</div></div>', unsafe_allow_html=True)
-    st.markdown('<div class="fancy-divider"></div>', unsafe_allow_html=True)
-
-    # ── Live threshold explorer (uses the real churn labels — evaluation only) ──
-    st.markdown('<div class="section-header">🔬 Live Threshold Explorer — Actual vs Predicted</div>', unsafe_allow_html=True)
-    st.caption("Uses the known outcomes of the test month, so it is an evaluation view. "
-               "Change the Decision Threshold in the sidebar to see the precision / recall trade-off.")
-    names = list(models.keys())
-    exp_name = st.selectbox("Model to inspect", names,
-                            index=0,
-                            key="mh_model")
-    if "target_churn" in df.columns:
-        from sklearn.metrics import confusion_matrix as _cm, roc_auc_score as _auc
-        y_true = df["target_churn"].values
-        probs = score_customers(models[exp_name], exp_name)
-        preds = (probs >= threshold).astype(int)
-        tn, fp, fn, tp = _cm(y_true, preds).ravel()
-        prec = tp / (tp + fp) if (tp + fp) else 0
-        rec = tp / (tp + fn) if (tp + fn) else 0
-        f1 = 2 * prec * rec / (prec + rec) if (prec + rec) else 0
-
-        e1, e2 = st.columns([1, 1.3])
-        with e1:
-            st.plotly_chart(confusion_matrix_fig(tn, fp, fn, tp, f"{exp_name} @ {threshold:.2f}"),
-                            use_container_width=True, key="mh_live_cm")
-            m1, m2, m3, m4 = st.columns(4)
-            m1.metric("Precision", f"{prec*100:.1f}%")
-            m2.metric("Recall", f"{rec*100:.1f}%")
-            m3.metric("F1", f"{f1*100:.1f}%")
-            m4.metric("ROC-AUC", f"{_auc(y_true, probs):.3f}")
-        with e2:
-            hist_fig = go.Figure()
-            hist_fig.add_trace(go.Histogram(x=probs[y_true == 0], name="Actually retained",
-                                            marker_color="rgba(16,185,129,0.6)", xbins=dict(size=0.025)))
-            hist_fig.add_trace(go.Histogram(x=probs[y_true == 1], name="Actually churned",
-                                            marker_color="rgba(239,68,68,0.6)", xbins=dict(size=0.025)))
-            hist_fig.add_vline(x=threshold, line_color="#f59e0b", line_width=1.5,
-                               annotation_text=f"Threshold {threshold:.2f}",
-                               annotation_font_color="#f59e0b", annotation_font_size=11)
-            hist_fig.update_layout(**PLOTLY_LAYOUT, barmode="overlay", height=340,
-                                   xaxis_title="Predicted churn probability", yaxis_title="Customers",
-                                   legend=dict(orientation="h", y=-0.2, font=dict(size=11)))
-            st.plotly_chart(hist_fig, use_container_width=True, key="mh_live_hist")
-
-    # ── Benchmark table ──
-    st.markdown('<div class="section-header">Model Performance Comparison (Test Set)</div>', unsafe_allow_html=True)
-    results = load_results()
-    if results is None:
-        st.warning("model_results.csv not found — run the notebook (Step 13) to generate it.")
-        return
-    results = results.sort_values("ROC-AUC", ascending=False)
-    bdf = results.reset_index().rename(columns={results.index.name or "index": "Model"})
-    table_cols = [c for c in ["Rank", "Model", "Group", "ROC-AUC", "F1-Score", "Precision",
-                              "Recall", "Accuracy"] if c in bdf.columns]
-    st.dataframe(bdf[table_cols], use_container_width=True, hide_index=True)
-    st.caption("Ranked by ROC-AUC, which does not depend on the decision threshold. "
-               "Precision, Recall, F1 and Accuracy are at threshold 0.50. "
-               "The test set is ~63% churn, so predicting 'churn' for everyone already gives ~63% accuracy.")
-
-    metric_colors = [("Precision", "#3b82f6"), ("Recall", "#10b981"),
-                     ("F1-Score", "#a78bfa"), ("ROC-AUC", "#f59e0b")]
-    metric_colors = [(m, c) for m, c in metric_colors if m in bdf.columns]
-    y_min = max(0.0, float(bdf[[m for m, _ in metric_colors]].min().min()) - 0.1)
-
-    fig_bm = go.Figure()
-    for metric, color in metric_colors:
-        fig_bm.add_trace(go.Bar(
-            x=bdf["Model"], y=bdf[metric], name=metric,
-            marker_color=color, text=bdf[metric].round(3), textposition="outside",
-            textfont=dict(size=11),
-        ))
-    fig_bm.update_layout(
-        **PLOTLY_LAYOUT, barmode="group", height=340,
-        yaxis=dict(range=[y_min, 1.0], gridcolor="rgba(255,255,255,0.05)"),
-        xaxis=dict(tickangle=-20),
-        legend=dict(orientation="h", y=-0.2, font=dict(size=12)),
-    )
-    st.plotly_chart(fig_bm, use_container_width=True, key="mh_bench")
-
-    # ── Confusion matrices ──
-    st.markdown('<div class="section-header">Confusion Matrices</div>', unsafe_allow_html=True)
-    per_row = 4
-    for start in range(0, len(bdf), per_row):
-        row_cols = st.columns(per_row)
-        for j, (_, r) in enumerate(bdf.iloc[start:start + per_row].iterrows()):
-            row_cols[j].plotly_chart(
-                confusion_matrix_fig(int(r["TN"]), int(r["FP"]), int(r["FN"]), int(r["TP"]), r["Model"]),
-                use_container_width=True, key=f"mh_cm_{start + j}")
-
-    # ── ROC curves + robustness check (from the notebook) ──
-    roc_path = os.path.join(BASE_DIR, "roc_curves.png")
-    has_robust = os.path.exists(ROBUSTNESS_CSV)
-    if os.path.exists(roc_path) or has_robust:
-        st.markdown('<div class="section-header">ROC Curves & Robustness Check</div>', unsafe_allow_html=True)
-        rc1, rc2 = st.columns([1.2, 1])
-        if os.path.exists(roc_path):
-            rc1.image(roc_path, caption="ROC curves — all models (newest snapshot)", use_container_width=True)
-        if has_robust:
-            rc2.markdown("**ROC-AUC on two temporal hold-outs**")
-            rc2.dataframe(pd.read_csv(ROBUSTNESS_CSV, index_col=0), use_container_width=True)
-            rc2.caption("Each model re-trained on snapshots 2–6 and tested on snapshot 1. "
-                        "A similar ranking on both hold-outs means the result is not a one-month accident.")
-
-    if os.path.exists(BOOTSTRAP_CSV):
-        st.markdown('<div class="section-header">📏 Is the Difference Real? — Bootstrap 95% Confidence Intervals</div>', unsafe_allow_html=True)
-        ci = pd.read_csv(BOOTSTRAP_CSV, index_col=0)
-        ci_fig = go.Figure()
-        ci_fig.add_trace(go.Scatter(
-            x=ci["ROC-AUC"], y=ci.index, mode="markers",
-            marker=dict(size=10, color=["#f59e0b" if m == DEPLOYED_NAME else "#3b82f6" for m in ci.index]),
-            error_x=dict(type="data", symmetric=False,
-                         array=ci["95% CI high"] - ci["ROC-AUC"],
-                         arrayminus=ci["ROC-AUC"] - ci["95% CI low"], color="#94a3b8"),
-            hovertemplate="%{y}: %{x:.4f}<extra></extra>",
-        ))
-        ci_fig.update_layout(**PLOTLY_LAYOUT, height=60 + 38 * len(ci),
-                             xaxis_title="ROC-AUC with 95% confidence interval",
-                             yaxis=dict(autorange="reversed"))
-        st.plotly_chart(ci_fig, use_container_width=True, key="mh_ci")
-        st.dataframe(ci, use_container_width=True)
-        st.caption("Paired bootstrap (1,000 resamples of the test customers, same resamples for every model). "
-                   f"'Significant?' = yes when the 95% CI of the difference vs the reference model ({ci.columns[3].replace('Diff vs ', '')}) does not include 0.")
-
-    # ── SHAP global plots ──
-    st.markdown('<div class="fancy-divider"></div>', unsafe_allow_html=True)
-    st.markdown('<div class="section-header">🌐 SHAP Global Feature Importance</div>', unsafe_allow_html=True)
-
-    shap_col1, shap_col2 = st.columns(2)
-    def _first_existing(*names):
-        for n in names:
-            p = os.path.join(BASE_DIR, n)
-            if os.path.exists(p):
-                return p
-        return ""
-    shap_bar_path = _first_existing("shap_bar_plot.png", "shap_bar_plot.jpg")
-    shap_dot_path = _first_existing("shap_dot_plot.png", "shap_dot_plot.jpg")
-    if shap_bar_path:
-        shap_col1.image(shap_bar_path, caption="Mean |SHAP| — Global Feature Importance", use_container_width=True)
-    if shap_dot_path:
-        shap_col2.image(shap_dot_path, caption="SHAP Beeswarm — Feature Impact Direction", use_container_width=True)
-
-    # ── Key findings ──
-    st.markdown('<div class="section-header">📋 Key SHAP Findings</div>', unsafe_allow_html=True)
-    summary = load_shap_summary()
-    if summary is None:
-        st.info("shap_summary.csv not found — run the notebook (Step 16) to generate the findings.")
-        return
-    findings = []
-    for medal, (feat, r) in zip(["🥇", "🥈", "🥉"], summary.head(3).iterrows()):
-        corr = float(r["direction_corr"])
-        if corr > 0.1:
-            effect = "Higher values <b>raise</b> churn risk."
-        elif corr < -0.1:
-            effect = "Higher values <b>protect</b> against churn; low values raise the risk."
-        else:
-            effect = "Mixed / non-linear effect — see the dot plot."
-        findings.append((medal, feat, f"Mean |SHAP| = {r['mean_abs_shap']:.3f}. {effect}"))
-    for rank, feat, desc in findings:
-        st.markdown(f"""
-        <div style="display:flex;gap:16px;padding:14px 18px;margin-bottom:10px;
-                    background:rgba(255,255,255,0.03);border-radius:12px;
-                    border:1px solid rgba(255,255,255,0.07);">
-          <div style="font-size:1.6rem;flex-shrink:0;">{rank}</div>
-          <div>
-            <div style="font-size:14px;font-weight:700;color:#a78bfa;">{feat}</div>
-            <div style="font-size:12px;color:#94a3b8;margin-top:4px;">{desc}</div>
-          </div>
-        </div>""", unsafe_allow_html=True)
-
-
 # ─────────────────────────────────────────────────────────────────────────────
 # MAIN
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1426,32 +1553,26 @@ def main():
 
     active_model, model_name, threshold = render_sidebar(models)
 
-    # ── Page header ──
-    st.markdown("""
-    <div style="display:flex;align-items:center;gap:16px;padding:8px 0 4px;">
-      <span style="font-size:2rem;">🛒</span>
-      <div>
-        <div style="font-size:22px;font-weight:800;color:#f1f5f9;">
-          ChurnSight
-        </div>
-        <div style="font-size:13px;color:#64748b;">
-          E-Commerce Churn Prediction &amp; Retention System · LightGBM · SHAP Explainability · Rule-Based Retention
-        </div>
-      </div>
-    </div>
-    <div class="fancy-divider"></div>
-    """, unsafe_allow_html=True)
+    # ── Top bar ──
+    st.markdown(f"""
+    <div class="topbar">
+      <div><div class="topbar-title">Customer retention dashboard</div>
+           <div class="topbar-sub">Predict who will stop buying next month, see why, and decide who to contact.</div></div>
+      <div class="chips"><span class="chip">Customers <b>{len(df):,}</b></span>
+           <span class="chip">Model <b>{model_name}</b></span>
+           <span class="chip">Cut-off <b>{threshold * 100:.0f}%</b></span></div>
+    </div>""", unsafe_allow_html=True)
 
     explain_model = active_model   # the deployed model also provides the SHAP values for the rules
 
     tabs = st.tabs([
-        "📊  Overview",
-        "💰  Profit Planner",
-        "🎯  Action List",
-        "🔎  Customer Profiler",
-        "📤  Batch Scoring",
-        "🏥  Model Health",
-        "❓  Help",
+        "Overview",
+        "Profit Planner",
+        "Action List",
+        "Customer Profiler",
+        "Batch Scoring",
+        "Model Health",
+        "Help",
     ])
 
     with tabs[0]:
